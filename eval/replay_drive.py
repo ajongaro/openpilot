@@ -73,6 +73,22 @@ def to_capnp_tracks(rd):
   return msg.radarTracks
 
 
+def events_until_truncation(raw):
+  """A segment cut short by a power loss ends mid-message: keep everything before the cut."""
+  it = iter(log.Event.read_multiple_bytes(raw))
+  while True:
+    try:
+      ev = next(it)
+    except StopIteration:
+      return
+    except Exception as e:
+      if "segmentSize" in str(e) or "Premature EOF" in str(e):
+        print(f"  truncated log, keeping events before the cut ({str(e)[:60]})", flush=True)
+        return
+      raise
+    yield ev
+
+
 def lead_fields(l):
   if not l.present:
     return [0.0, np.nan, np.nan, np.nan, np.nan, 0.0, l.modelProb]
@@ -108,7 +124,7 @@ def replay_route(route, outdir):
     if onroad():
       raise RuntimeError("car went onroad, stopping")
     raw = zstandard.ZstdDecompressor().stream_reader(open(f"{s}/rlog.zst", "rb")).read()
-    for ev in log.Event.read_multiple_bytes(raw):
+    for ev in events_until_truncation(raw):
       w = ev.which()
       mono = ev.logMonoTime
       if w == "carParams" and first_cp is None:

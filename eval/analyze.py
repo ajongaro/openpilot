@@ -32,7 +32,11 @@ def episodes(mask, min_len):
 
 def main():
   root = sys.argv[1]
+  only_op_long = "--op-long" in sys.argv
   files = sorted(glob.glob(f"{root}/npz/*.npz"))
+  if only_op_long:
+    files = [f for f in files if bool(np.load(f)["op_long"])]
+  tag = "_oplong" if only_op_long else ""
   events, per_drive = [], []
   tot = dict(frames=0, moving=0, engaged_moving=0, vis_lead=0, rad_backed=0, rad_has=0, fault=0, canerr=0,
              vis_hard=0, rad_hard=0, vis_fcw=0, rad_fcw=0, hard_eng_vis=0, hard_eng_rad=0)
@@ -81,13 +85,13 @@ def main():
                           op_long=bool(z["op_long"]), engaged_min=round(int((moving & engaged).sum()) * DT / 60, 1),
                           radar_backed_pct=round(100 * (moving & rad_backed).sum() / max(1, (moving & vp).sum()), 1)))
 
-  with open(f"{root}/events.csv", "w", newline="") as fh:
+  with open(f"{root}/events{tag}.csv", "w", newline="") as fh:
     if events:
       w = csv.DictWriter(fh, fieldnames=list(events[0])); w.writeheader(); w.writerows(events)
 
   hrs = tot["moving"] * DT / 3600
   kinds = ["less_braking", "more_braking", "radar_farther", "phantom_lead", "radar_fault"]
-  L = [f"# Radar replay report\n",
+  L = [f"# Radar replay report{' (openpilot longitudinal drives only)' if only_op_long else ''}\n",
        f"{len(files)} drives, {tot['frames']*DT/3600:.1f} h logged, {hrs:.1f} h moving "
        f"({tot['engaged_moving']*DT/3600:.1f} h with openpilot longitudinal engaged).\n",
        "## Coverage\n",
@@ -114,7 +118,7 @@ def main():
   L += ["\n## Drives\n", "| route | min | moving | opLong | engaged | radar-backed % |", "|---|---|---|---|---|---|"]
   for p in per_drive:
     L.append(f"| {p['route']} | {p['min']} | {p['moving_min']} | {p['op_long']} | {p['engaged_min']} | {p['radar_backed_pct']} |")
-  open(f"{root}/report.md", "w").write("\n".join(L) + "\n")
+  open(f"{root}/report{tag}.md", "w").write("\n".join(L) + "\n")
   print("\n".join(L[:22 + len(kinds)]))
 
 
