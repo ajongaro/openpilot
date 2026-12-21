@@ -1,0 +1,48 @@
+name: promote candidate to stable
+
+# Point nightly-dev-radar (the branch the car follows) at the current candidate build.
+# Run by hand only. The comma downloads the new build while parked on Wi-Fi and
+# installs it at its next restart.
+#
+# This job runs no code from any branch: it only moves a branch pointer through the API.
+
+on:
+  workflow_dispatch:
+    inputs:
+      expect:
+        description: "Candidate commit you reviewed (optional). The run stops if the candidate has moved on since."
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-nightly-dev-radar
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Move stable to the candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECT: ${{ inputs.expect }}
+          STABLE: nightly-dev-radar
+          CANDIDATE: nightly-dev-radar-candidate
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$CANDIDATE" --jq .sha)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "no candidate build"; exit 1; }
+          if [ -n "$EXPECT" ]; then
+            [[ "$EXPECT" =~ ^[0-9a-f]{7,40}$ ]] || { echo "bad expected commit"; exit 1; }
+            [[ "$sha" == "$EXPECT"* ]] || { echo "the candidate is now $sha, not the $EXPECT you reviewed: review again"; exit 1; }
+          fi
+          msg=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq .commit.message)
+          grep -q "^Upstream: [0-9a-f]\{40\}$" <<<"$msg" || { echo "the candidate is not a build from build.yml"; exit 1; }
+          old=$(gh api "repos/$GITHUB_REPOSITORY/commits/$STABLE" --jq .sha)
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$STABLE" -f sha="$sha" -F force=true --jq .object.sha
+          echo "stable: $old -> $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "to go back: gh api -X PATCH repos/$GITHUB_REPOSITORY/git/refs/heads/$STABLE -f sha=$old -F force=true" | tee -a "$GITHUB_STEP_SUMMARY"

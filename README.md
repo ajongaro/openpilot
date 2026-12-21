@@ -16,7 +16,8 @@ back needs a radar CAN filter board, and that support is not in this branch.
 | branch | what |
 |---|---|
 | `radar-tools` (default) | this README, the pinned patch, `build.sh`, the nightly workflow |
-| `nightly-dev-radar` | what the comma runs: upstream `nightly-dev` + the patch, rebuilt by the workflow |
+| `nightly-dev-radar` | **stable**: what the comma runs. Moves only when a candidate is promoted by hand |
+| `nightly-dev-radar-candidate` | **candidate**: upstream `nightly-dev` + the patch, rebuilt daily by the workflow. The comma does not follow it |
 
 ## How it updates
 
@@ -26,10 +27,25 @@ back needs a radar CAN filter board, and that support is not in this branch.
 2. It applies `patches/opendbc-3860-ars510.diff` and checks that only the 4 expected files changed.
 3. It runs opendbc's Toyota, car interface, platform, docs and FW fingerprint tests, and asserts that the RAV4 2022 / 2023
    get the radar both with and without alpha long.
-4. If everything passes, it force-pushes `nightly-dev-radar`. If anything fails, the branch stays on the last good
-   build and an issue is opened.
+4. If everything passes, it force-pushes `nightly-dev-radar-candidate`. If anything fails, the candidate stays on its
+   last good build and an issue is opened. The stable branch is never touched by this workflow.
 
 It skips the run when upstream and the patch haven't changed since the last build.
+
+## Updating the car
+
+The comma downloads whatever its branch points at and installs it at its next restart, without asking. So the branch
+it follows (`nightly-dev-radar`) stays put until you decide:
+
+```bash
+./whats_new.py                                   # what changed upstream between stable and the candidate
+gh workflow run promote.yml -R ajongaro/openpilot -f expect=<candidate commit from the first line of whats_new>
+```
+
+`whats_new.py` lists the openpilot and opendbc commits between the two builds, grouped so the ones that matter on a
+radar-ACC Toyota with openpilot longitudinal come first (speed control, driving model, Toyota car code), and flags an
+AGNOS change or upstream edits to the files the patch touches. `promote.yml` moves the stable branch to the candidate
+and prints the command that moves it back. The comma then picks the build up while parked on Wi-Fi.
 
 The patch is **pinned** to PR head `dcd0fd01635996c707bf507f7dc5344b9d3cd824`. New PR commits are not picked up
 automatically. To update it, run:

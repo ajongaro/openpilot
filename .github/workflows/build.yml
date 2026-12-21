@@ -1,8 +1,11 @@
-name: build nightly-dev-radar
+name: build candidate
 
-# Rebuild nightly-dev-radar from upstream nightly-dev + the pinned radar patch.
+# Rebuild nightly-dev-radar-candidate from upstream nightly-dev + the pinned radar patch.
 # Publishes only when the patch applies and the tests pass; otherwise the branch
 # stays on the last good build and an issue is opened.
+#
+# The car follows nightly-dev-radar (stable), which this workflow never touches. Stable
+# moves only when promote.yml is run by hand; see README "Updating the car".
 #
 # Trust split: the "test" job runs upstream code (pytest on opendbc) with a
 # read-only token and no persisted credentials. The "publish" job has write
@@ -23,10 +26,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-nightly-dev-radar
+  group: build-nightly-dev-radar-candidate
 
 env:
-  TARGET: nightly-dev-radar
+  TARGET: nightly-dev-radar-candidate
   PATCH: tools/patches/opendbc-3860-ars510.diff
 
 jobs:
@@ -99,12 +102,16 @@ jobs:
           git fetch -q --depth 2 upstream "$UP"
           git checkout -q "$UP"
           git apply --directory=opendbc_repo "../$PATCH"
+          # the openpilot master commit this prebuilt tree was made from (a file in the tree; read, never run)
+          SRC=$(head -c 40 git_src_commit 2>/dev/null || true)
+          [[ "$SRC" =~ ^[0-9a-f]{40}$ ]] || SRC=unknown
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "nightly-dev $UP + ARS510 radar (commaai/opendbc#3860)" \
                         -m "Upstream: $UP" \
-                        -m "Patch: $PATCH_SHA"
+                        -m "Patch: $PATCH_SHA" \
+                        -m "Source: $SRC"
           git push --force "https://x-access-token:${TOKEN}@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$TARGET"
           git log -1 --stat
 
@@ -122,5 +129,5 @@ jobs:
         run: |
           [[ "$UP" =~ ^[0-9a-f]{40}$ ]] || UP="(unknown)"
           gh issue create -R "$GITHUB_REPOSITORY" \
-            --title "nightly-dev-radar build failed ($(date -u +%F))" \
-            --body "Upstream nightly-dev $UP. The branch was left on its last good build. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            --title "candidate build failed ($(date -u +%F))" \
+            --body "Upstream nightly-dev $UP. The candidate branch was left on its last good build; the stable branch the car follows is untouched. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
