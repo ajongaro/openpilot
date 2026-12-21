@@ -4,7 +4,7 @@
 # Leaves the patched tree uncommitted; the caller commits it.
 set -euo pipefail
 
-OP=${1:?openpilot checkout}
+OP="$(cd "${1:?openpilot checkout}" && pwd)"
 PY=${2:-python3}
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PATCH="$HERE/patches/opendbc-3860-ars510.diff"
@@ -43,3 +43,9 @@ for car in (CAR.TOYOTA_RAV4_TSS2_2022, CAR.TOYOTA_RAV4_TSS2_2023):
     CarInterface.RadarInterface(CP)
 print("RAV4 radar-ACC params OK")
 PY
+
+# Real-drive regression: a scrubbed ARS510 fixture must still decode exactly as recorded
+FIXTURE_TEST="$HERE/tests/test_ars510_fixture.py"
+if [ -f "$HERE/tests/fixtures/ars510_fixture.json.gz" ]; then
+  PYTHONPATH="$OP/opendbc_repo" "$PY" "$FIXTURE_TEST"
+fi

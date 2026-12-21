@@ -8,7 +8,7 @@ Thresholds were fixed before looking at the full results:
                  lead within 60 m (vRel < -0.5 m/s) or while vision wants >= 1 m/s^2 decel
   more_braking : radar plan >= 1.0 m/s^2 more decel than vision, for >= 0.3 s, while radar asks for <= -1.5
   radar_farther: radar-backed lead >= max(3 m, 20 %) farther than the vision lead while closing, >= 0.5 s
-  phantom_lead : radar variant has a lead and vision has none, >= 0.5 s
+  phantom_lead : radar variant has a lead and vision has none while moving (> 1 m/s), >= 0.5 s
   radar_fault  : the radar interface reports canError or radarUnavailableTemporary (live: an alert)
 """
 import sys, glob, os, csv
@@ -69,7 +69,8 @@ def main():
     add("more_braking", moving & (diff <= -1.0) & (rad_a <= -1.5), 0.3, -diff)
     far = vp & rad_backed & (rd - vd >= np.maximum(3.0, 0.2 * vd)) & (vv < -0.5)
     add("radar_farther", moving & far, 0.5, rd - vd)
-    add("phantom_lead", rp & ~vp, 0.5, np.nan_to_num(-rd, nan=-999))
+    # moving only: at a standstill the radar's near-range returns (garage, parking) are expected and harmless
+    add("phantom_lead", moving & rp & ~vp, 0.5, np.nan_to_num(-rd, nan=-999))
     fault = (c("rad_canErr") == 1) | (c("rad_fault") == 1)
     add("radar_fault", fault, 0.05, fault.astype(float))
 

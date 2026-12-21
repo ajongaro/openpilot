@@ -56,3 +56,28 @@ To go back, point origin at `https://github.com/commaai/openpilot.git` and pick 
 
 Don't run `git status` (or other git commands that write) in `/data/openpilot` while an update is staged. If
 `.git` changes, the launcher treats the tree as local development and skips installing the update.
+
+## Evaluation on recorded drives
+
+`eval/run.sh` refreshes everything with one command (car parked, comma reachable):
+
+1. It replays each new drive on the comma through openpilot's real radard and longitudinal planner twice,
+   camera-only and with the radar patch (`eval/replay_drive.py`, 3 workers).
+2. It extracts what openpilot and the car actually did on each drive (`eval/live_extract.py`).
+3. It copies the results back and writes three reports into `eval/results/` (gitignored, since they contain drive data):
+   - `report.md`: camera vs radar plans over all drives, with flagged moments to check
+   - `report_oplong.md`: the same, for drives with openpilot longitudinal only
+   - `report_live.md`: real driving, covering brake and gas overrides while engaged, FCWs, radar faults, Toyota PCS
+     events, actuator tracking, and how both plans compare with Toyota's own ACC
+
+The workers resume where they left off. They stop if the car goes onroad, and `eval/battery_guard.py` stops them
+if the car battery drops below 12.1 V. To watch progress:
+`ssh comma@<comma-ip> 'tail -f /data/tmp/radar-eval/run_w*.log /data/tmp/radar-eval/live.log'`
+
+## Regression test
+
+`tests/test_ars510_fixture.py` decodes a scrubbed two-minute real-drive fixture and checks it against the saved output.
+`build.sh` runs it on every nightly build, so an upstream change that alters decoding fails the build instead of
+quietly falling back to camera-only. `tests/make_fixture.py` cuts a fixture from a drive on the comma. It keeps only
+the radar's bus-1 ACC-target and event-state frames, re-encoded from their DBC signals, with times rebased to zero.
+It refuses to write the fixture if scrubbing changes the decoder output.
