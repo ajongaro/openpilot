@@ -1,0 +1,83 @@
+name: build nightly-dev-radar
+
+# Rebuild nightly-dev-radar from upstream nightly-dev + the pinned radar patch.
+# Publishes only when the patch applies and the tests pass; otherwise the branch
+# stays on the last good build and an issue is opened.
+
+on:
+  schedule:
+    - cron: "30 13 * * *"   # upstream nightly-dev usually lands ~09:00 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if upstream and the patch are unchanged"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: build-nightly-dev-radar
+
+env:
+  TARGET: nightly-dev-radar
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tools
+
+      - name: Fetch upstream nightly-dev
+        id: up
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 2 -b nightly-dev https://github.com/commaai/openpilot.git op
+          up=$(git -C op rev-parse HEAD)
+          patch=$(sha256sum tools/patches/opendbc-3860-ars510.diff | cut -c1-64)
+          echo "up=$up" >> "$GITHUB_OUTPUT"
+          echo "patch=$patch" >> "$GITHUB_OUTPUT"
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TARGET" --jq .commit.message 2>/dev/null || true)
+          if [ "${{ inputs.force }}" != "true" ] && grep -q "Upstream: $up" <<<"$last" && grep -q "Patch: $patch" <<<"$last"; then
+            echo "already built from $up with this patch"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.up.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Apply patch and test
+        if: steps.up.outputs.skip != 'true'
+        run: |
+          pip install -q numpy tqdm pycapnp pycryptodome pytest pytest-xdist hypothesis parameterized
+          bash tools/build.sh op python
+
+      - name: Publish
+        if: steps.up.outputs.skip != 'true'
+        run: |
+          cd op
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "nightly-dev ${{ steps.up.outputs.up }} + ARS510 radar (commaai/opendbc#3860)" \
+                        -m "Upstream: ${{ steps.up.outputs.up }}" \
+                        -m "Patch: ${{ steps.up.outputs.patch }}"
+          git push --force "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$TARGET"
+          git log -1 --stat
+
+      - name: Open an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create -R "$GITHUB_REPOSITORY" \
+            --title "nightly-dev-radar build failed ($(date -u +%F))" \
+            --body "Upstream nightly-dev ${{ steps.up.outputs.up }}. The branch was left on its last good build. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
