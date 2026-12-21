@@ -49,6 +49,7 @@ jobs:
         id: up
         env:
           GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
         run: |
           git clone --depth 1 -b nightly-dev https://github.com/commaai/openpilot.git op
           up=$(git -C op rev-parse HEAD)
@@ -56,7 +57,7 @@ jobs:
           echo "up=$up" >> "$GITHUB_OUTPUT"
           echo "patch=$patch" >> "$GITHUB_OUTPUT"
           last=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TARGET" --jq .commit.message 2>/dev/null || true)
-          if [ "${{ inputs.force }}" != "true" ] && grep -q "Upstream: $up" <<<"$last" && grep -q "Patch: $patch" <<<"$last"; then
+          if [ "$FORCE" != "true" ] && grep -q "Upstream: $up" <<<"$last" && grep -q "Patch: $patch" <<<"$last"; then
             echo "already built from $up with this patch"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
@@ -91,6 +92,7 @@ jobs:
           PATCH_SHA: ${{ needs.test.outputs.patch }}
           TOKEN: ${{ github.token }}
         run: |
+          [[ "$UP" =~ ^[0-9a-f]{40}$ ]] || { echo "bad upstream sha"; exit 1; }
           [ "$(sha256sum "$PATCH" | cut -c1-64)" = "$PATCH_SHA" ] || { echo "patch changed between jobs"; exit 1; }
           git init -q op && cd op
           git remote add upstream https://github.com/commaai/openpilot.git
@@ -116,7 +118,9 @@ jobs:
       - name: Open an issue
         env:
           GH_TOKEN: ${{ github.token }}
+          UP: ${{ needs.test.outputs.up }}
         run: |
+          [[ "$UP" =~ ^[0-9a-f]{40}$ ]] || UP="(unknown)"
           gh issue create -R "$GITHUB_REPOSITORY" \
             --title "nightly-dev-radar build failed ($(date -u +%F))" \
-            --body "Upstream nightly-dev ${{ needs.test.outputs.up }}. The branch was left on its last good build. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            --body "Upstream nightly-dev $UP. The branch was left on its last good build. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
