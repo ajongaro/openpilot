@@ -156,8 +156,14 @@ td.na { color: var(--ink-3); }
 .vidbox video { width: 100%; height: 100%; display: block; object-fit: fill; }
 .vidbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #noVid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--ink-2); background: var(--raised); }
-.bevbox { position: relative; background: var(--raised); min-height: 220px; }
-.bevbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bevbox { background: var(--raised); display: flex; flex-direction: column; }
+.bevcv { position: relative; flex: 1; min-height: 220px; }
+.bevcv canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bevkey { display: none; flex-wrap: wrap; gap: 3px 10px; align-items: center; padding: 5px 8px 6px; border-top: 1px solid var(--line-2); font-size: 10.5px; color: var(--ink-2); }
+.bevkey.on { display: flex; }
+.bevkey span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.bevkey canvas { width: 16px; height: 24px; }
+.bevkey .note { color: var(--ink-3); flex-basis: 100%; white-space: normal; }
 
 /* events */
 .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; }
@@ -233,7 +239,7 @@ td.na { color: var(--ink-3); }
       <div class="scene">
         <div class="vidbox" id="vidbox"><video id="vid" controls muted playsinline preload="auto"></video><canvas id="ov"></canvas>
           <div id="noVid">No dashcam clip at this moment. Pick an event marked ▶ VIDEO in the Events list.</div></div>
-        <div class="bevbox"><canvas id="bev"></canvas></div>
+        <div class="bevbox"><div class="bevcv"><canvas id="bev"></canvas></div><div class="bevkey" id="bevKey"></div></div>
       </div>
       <div class="tracks" id="tracks"></div>
       <div class="hint">Scroll to zoom, drag to pan, double-click to reset. Left and right arrow keys step between this drive's events; space plays the clip.</div>
@@ -989,7 +995,7 @@ function objectsAt(i) {
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (F[mid] <= i) { at = mid; lo = mid + 1; } else hi = mid - 1; }
   if (at < 0 || i - F[at] > 4) return [];
   const out = [];
-  for (let k = objs.starts[at]; k < objs.starts[at + 1]; k++) { const r = objs.rows, b = k * 6; out.push({ d: r[b + 1] / 100, y: r[b + 2] / 100, cls: r[b + 4] & 7, still: r[b + 4] & 8, lane: r[b + 4] & 16 }); }
+  for (let k = objs.starts[at]; k < objs.starts[at + 1]; k++) { const r = objs.rows, b = k * 6; out.push({ d: r[b + 1] / 100, y: r[b + 2] / 100, vr: r[b + 3] === -32768 ? null : r[b + 3] / 100, cls: r[b + 4] & 7, still: r[b + 4] & 8, lane: r[b + 4] & 16 }); }
   return out;
 }
 async function selectDrive(d, keepEvent) {
@@ -1080,6 +1086,53 @@ function drawCar(g, cx, y, w, h) {
   g.fillStyle = "#dc3c3d"; g.fillRect(x + w * 0.06, y + h - 3, w * 0.24, 2); g.fillRect(x + w * 0.7, y + h - 3, w * 0.24, 2);  // tail lights
   g.restore();
 }
+// one radar object as a small top-down icon, nose up (flip = oncoming, so nose down); person is a front-view figure
+// cls: 2 car, 3 large vehicle, 4 pedestrian, 6 two-wheeler, anything else unknown. hollow = standing still.
+function drawObj(g, x, y, cls, o = {}) {
+  const k = o.scale || 1, col = o.color || C.ink, dark = css("--raised"), still = !!o.still;
+  const rr = (a, b, c, d, r) => { g.beginPath(); g.roundRect(a, b, c, d, r); };
+  const body = () => { if (still) { g.fillStyle = dark; g.fill(); g.lineWidth = 1.3; g.strokeStyle = col; g.stroke(); } else { g.lineWidth = 2.5; g.strokeStyle = dark; g.stroke(); g.fillStyle = col; g.fill(); } };
+  const glass = (a, b, c, d) => { g.fillStyle = still ? col : dark; g.globalAlpha *= still ? 0.55 : 1; g.fillRect(a, b, c, d); g.globalAlpha = o.alpha ?? 1; };
+  g.save(); g.translate(x, y); g.scale(k, o.flip ? -k : k); g.globalAlpha = o.alpha ?? 1; g.lineJoin = "round"; g.lineCap = "round";
+  if (cls === 2) {
+    rr(-5, -9, 10, 18, [3.5, 3.5, 2, 2]); body();
+    glass(-3.2, -4.6, 6.4, 2.6); glass(-3, 4.6, 6, 1.6);
+    if (!still) { g.fillStyle = "#dc3c3d"; g.fillRect(-4.4, 7.4, 2.6, 1.3); g.fillRect(1.8, 7.4, 2.6, 1.3); }
+  } else if (cls === 3) {
+    rr(-6, -6, 12, 21, 1.2); body();                       // trailer or box
+    rr(-5.5, -15, 11, 8, [2.5, 2.5, 1, 1]); body();        // cab
+    glass(-3.8, -12.6, 7.6, 2.2);
+    if (!still) { g.fillStyle = "#dc3c3d"; g.fillRect(-5.2, 13.2, 2.6, 1.3); g.fillRect(2.6, 13.2, 2.6, 1.3); }
+  } else if (cls === 4) {
+    if (o.flip) g.scale(1, -1);                            // a person is never drawn upside down
+    const fig = () => { g.beginPath(); g.moveTo(0, -4.2); g.lineTo(0, 1.5); g.moveTo(-3.6, -1.2); g.lineTo(0, -3.4); g.lineTo(3.6, -1.2); g.moveTo(-2.8, 7.5); g.lineTo(0, 1.5); g.lineTo(2.8, 7.5); };
+    fig(); g.lineWidth = 4.2; g.strokeStyle = dark; g.stroke(); fig(); g.lineWidth = 1.9; g.strokeStyle = col; g.stroke();
+    g.beginPath(); g.arc(0, -7, 2.5, 0, 7); g.lineWidth = 2.5; g.strokeStyle = dark; g.stroke();
+    if (still) { g.fillStyle = dark; g.fill(); g.lineWidth = 1.3; g.strokeStyle = col; g.stroke(); } else { g.fillStyle = col; g.fill(); }
+  } else if (cls === 6) {
+    const frame = () => { g.beginPath(); g.moveTo(0, -9); g.lineTo(0, 9); g.moveTo(-4.2, -5); g.lineTo(4.2, -5); };
+    frame(); g.lineWidth = 4.6; g.strokeStyle = dark; g.stroke(); frame(); g.lineWidth = 2.2; g.strokeStyle = col; g.stroke();
+    g.beginPath(); g.ellipse(0, 1.2, 3.8, 2.4, 0, 0, 7); body();   // rider's shoulders
+    g.beginPath(); g.arc(0, 0.6, 1.7, 0, 7); g.fillStyle = still ? col : dark; g.fill();
+  } else {
+    g.beginPath(); g.moveTo(0, -3.4); g.lineTo(3.4, 0); g.lineTo(0, 3.4); g.lineTo(-3.4, 0); g.closePath(); body();
+  }
+  g.restore();
+}
+function renderBevKey() {
+  const host = document.getElementById("bevKey");
+  host.classList.toggle("on", !!objs);
+  if (!objs || host.childElementCount) return;
+  const dpr = devicePixelRatio || 1;
+  const item = (cls, name, o = {}) => {
+    const cv = document.createElement("canvas"); cv.width = 16 * dpr; cv.height = 24 * dpr;
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawObj(g, 8, cls === 3 ? 13 : 12, cls, { scale: cls === 3 ? 0.72 : cls === 2 ? 0.95 : 1, ...o });
+    const sp = el("span", "", ""); sp.append(cv, name); return sp;
+  };
+  host.append(item(2, "car"), item(3, "truck or bus"), item(4, "person"), item(6, "bike"), item(1, "unknown"), item(2, "standing still", { still: true }),
+              el("span", "note", "Brighter means the radar puts it in your lane. Nose down means oncoming."));
+}
 function drawScene() {
   if (!data || !S.drive) return;
   syncVideo();
@@ -1129,18 +1182,18 @@ function drawScene() {
       g.fillStyle = "#fbb315"; g.font = "600 9.5px ui-monospace, Menlo, monospace"; g.textBaseline = "middle"; g.textAlign = sgn < 0 ? "right" : "left";
       g.fillText("▲ CAR", zx + (sgn < 0 ? -5 : 25), bot + 41); g.textAlign = "left"; g.font = "9.5px ui-monospace, Menlo, monospace";
     });
-    // everything in the radar's object list: vehicles as boxes, pedestrians as dots; hollow when standing
-    const seen = objectsAt(i);
+    // everything in the radar's object list as small icons, farthest first so nearer ones sit on top
+    const seen = objectsAt(i).sort((a, b) => b.d - a.d), ego = (data.kph[i] || 0) / 3.6, sc = R === 40 ? 1.15 : R === 80 ? 1 : 0.82;
+    let shown = 0;
     for (const o of seen) {
       if (o.d > R || o.d < 0 || Math.abs(o.y) > half) continue;
-      const x = X(o.y), y = Y(o.d), big = o.cls === 3, ped = o.cls === 4;
-      g.lineWidth = 1.2; g.strokeStyle = g.fillStyle = o.lane ? C.ink : C.ink2; g.globalAlpha = o.lane ? 0.95 : 0.6;
-      g.beginPath();
-      if (ped) g.arc(x, y, 2.5, 0, 7); else if (o.cls === 2 || big) g.roundRect(x - (big ? 4 : 3), y - (big ? 7 : 4.5), big ? 8 : 6, big ? 14 : 9, 1.5); else g.rect(x - 2, y - 2, 4, 4);
-      o.still ? g.stroke() : g.fill();
-      g.globalAlpha = 1;
+      shown++;
+      const known = o.cls === 2 || o.cls === 3 || o.cls === 4 || o.cls === 6;
+      drawObj(g, X(o.y), Y(o.d), o.cls, { scale: sc, still: o.still, flip: o.vr != null && ego + o.vr < -2,
+                                           color: o.lane ? C.ink : C.ink2, alpha: o.lane ? 1 : known ? 0.8 : 0.55 });
     }
-    if (objs) { g.fillStyle = C.ink3; g.textBaseline = "bottom"; g.fillText(`${seen.length} radar object${seen.length === 1 ? "" : "s"}`, 5, h - 16); g.fillText("hollow = standing", 5, h - 4); }
+    if (objs) { g.fillStyle = C.ink3; g.textBaseline = "bottom"; g.fillText(`${shown} radar object${shown === 1 ? "" : "s"} in view`, 5, h - 4); }
+    renderBevKey();
     for (const k of ["raw", "cam", "rad"]) {
       g.strokeStyle = STY[k][0]; g.lineWidth = 1.5; g.globalAlpha = 0.55; g.beginPath();
       let pen = false;
