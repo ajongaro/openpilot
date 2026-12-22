@@ -433,8 +433,11 @@ def main():
               steer_bins=STEER_BINS.tolist(), gap_bins=GAP_BINS.tolist(), stopgap_bins=STOPGAP_BINS.tolist(), decel_bins=DECEL_BINS.tolist(),
               go_bins=GO_BINS.tolist(), acc_bins=ACC_BINS.tolist(), jerk_bins=JERK_BINS.tolist(), newlead_bins=NEWLEAD_BINS.tolist(), acq_bins=np.round(np.arange(0, 10.0001, 0.5), 2).tolist(), bands=BANDS[:-1], diff_bins=DIFF_BINS.tolist(), dist_bins=DIST_BINS.tolist(), track_bins=TRACK_BINS.tolist())
   html = open(f"{HERE}/dashboard_template.html").read()
-  html = html.replace("/*META*/null", json.dumps(meta, separators=(",", ":")))
+  # blobs first, so text inside the metadata can never be mistaken for the placeholder; the metadata holds strings read
+  # from drive logs (alert text, branch names), so escape what could end the script element or a JavaScript line
   html = html.replace("<!--BLOBS-->", "\n".join(f'<script type="application/octet-stream" id="b{i}">{b}</script>' for i, b in enumerate(blobs)))
+  safe = json.dumps(meta, separators=(",", ":")).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+  html = html.replace("/*META*/null", safe)
   out_path = f"{root}/dashboard.html"
   open(out_path, "w").write(html)
   print(f"{out_path}: {len(drives)} drives, {len(events)} events, {os.path.getsize(out_path) / 1e6:.1f} MB")
