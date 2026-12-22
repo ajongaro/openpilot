@@ -97,3 +97,40 @@ if the car battery drops below 12.1 V. To watch progress:
 quietly falling back to camera-only. `tests/make_fixture.py` cuts a fixture from a drive on the comma. It keeps only
 the radar's bus-1 ACC-target and event-state frames, re-encoded from their DBC signals, with times rebased to zero.
 It refuses to write the fixture if scrubbing changes the decoder output.
+
+## Dashboard (Commalytics)
+
+`eval/build_dashboard.py eval/results` writes `eval/results/dashboard.html`, one page for exploring every drive.
+`eval/run.sh` rebuilds it after each evaluation. It has five views:
+
+- **Overview**: totals, driving by day, where openpilot is used by speed, every drive at a glance, and a comparison
+  by software build.
+- **Drives**: a per-drive inspector at the full 20 Hz with dashcam clips, the camera-only and camera + radar leads
+  drawn on the video, a bird's-eye view, and the events of each drive.
+- **Driving**: stops, following gap, comfort, steering, and what set the speed plan.
+- **Takeovers**: disengagements and overrides, with takeovers made for a turn counted separately.
+- **Radar**: the radar replay against the camera replay, which sensor reported a new car first, and the radar's
+  full object list.
+
+The drive data is embedded in the page. Dashcam clips and the radar object list sit next to it in
+`eval/results/clips/` and `eval/results/objects/` and are fetched when a drive is opened. Like the rest of
+`eval/results/`, they are not committed.
+
+`eval/make_clips.py eval/results` copies the low-res dashcam segments around each event from the comma and cuts
+30 s clips; rebuild the dashboard afterwards.
+
+### The radar's full object list
+
+The decoder on the car uses only the one target Toyota's cruise has picked. The radar also sends a list of every
+object it tracks. To look at that list without changing anything on the car:
+
+- `eval/can_extract.py` runs on the comma and copies the radar's raw frames out of a drive's logs. It only reads.
+  `eval/run.sh` runs it for drives whose full logs are still on the device.
+- `eval/radar_objects.py eval/results` decodes those frames with the `ars510` package from
+  [ds-sebastian/ars510-radar](https://github.com/ds-sebastian/ars510-radar), copied unchanged into
+  `eval/third_party/ars510_radar` (MIT; see `SOURCE.md` there for the commit).
+
+The dashboard then shows the tracked objects in the bird's-eye view and, in the Radar view, how much earlier the
+list had a car than Toyota's cruise and how often a standing object sat in the car's path.
+
+`eval/deploy.sh` publishes the page, clips and object data to the home server (LAN only).

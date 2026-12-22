@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Commalytics</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  color-scheme: dark;
+  --plane: #070a0e; --surface: #0d1117; --raised: #131a23; --line: #1f2935; --line-2: #2b3847;
+  --ink: #e6edf3; --ink-2: #8b98a8; --ink-3: #5b6878;
+  --cam: #338ced; --rad: #e76624; --car: #00a888; --neutral: #6b7888;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --accent: #4fd1e8;
+  --src-0: #9887ef; --src-1: #d28e05; --src-2: #e24d8b;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--plane); color: var(--ink); font: 12px/1.4 var(--sans); overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.app { display: grid; grid-template: 44px 1fr / 268px minmax(0, 1fr) 330px; height: 100vh; gap: 1px; background: var(--line); }
+header { grid-column: 1 / -1; background: var(--surface); display: flex; align-items: center; gap: 18px; padding: 0 14px; }
+.brand { font: 600 12px var(--mono); letter-spacing: .14em; white-space: nowrap; }
+.brand b { color: var(--accent); font-weight: 600; }
+.seg { display: flex; border: 1px solid var(--line-2); border-radius: 3px; overflow: hidden; }
+.seg button { padding: 4px 10px; font: 11px var(--mono); letter-spacing: .04em; color: var(--ink-2); border-right: 1px solid var(--line-2); }
+.seg button:last-child { border-right: 0; }
+.seg button:hover { background: var(--raised); color: var(--ink); }
+.seg button[aria-pressed="true"] { background: #16303a; color: var(--accent); }
+.lbl { font: 10px var(--mono); letter-spacing: .12em; color: var(--ink-3); text-transform: uppercase; }
+header .spacer { flex: 1; }
+.pill { font: 11px var(--mono); padding: 3px 8px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--ink-2); white-space: nowrap; }
+.pill.good { border-color: #14531f; color: #53c556; }
+.pill.warn { border-color: #6b4d0a; color: var(--warning); }
+.col { background: var(--surface); min-height: 0; display: flex; flex-direction: column; }
+.col > h2, .panel > h2 { margin: 0; padding: 8px 12px 6px; font: 10px var(--mono); letter-spacing: .14em; color: var(--ink-3); text-transform: uppercase; display: flex; gap: 8px; align-items: baseline; }
+h2 small { font: inherit; letter-spacing: .04em; color: var(--ink-2); text-transform: none; margin-left: auto; }
+.scroll { overflow: auto; min-height: 0; flex: 1; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+main { background: var(--plane); overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.panel { background: var(--surface); }
+[hidden] { display: none !important; }
+.app:not([data-page="drives"]) main { grid-column: 1 / -1; padding: 0 max(0px, calc((100% - 1560px) / 2)); }
+header { overflow-x: auto; scrollbar-width: none; }
+.nav { display: flex; align-self: stretch; gap: 2px; }
+.nav button { padding: 0 12px; font: 12px var(--sans); color: var(--ink-2); border-bottom: 2px solid transparent; border-top: 2px solid transparent; white-space: nowrap; }
+.nav button:hover { color: var(--ink); background: var(--raised); }
+.nav button[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.lede { margin: 0; padding: 2px 12px 8px; font-size: 12.5px; max-width: 76ch; }
+.daybars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 78px; padding: 0 12px; }
+.day { position: relative; height: 100%; min-width: 0; }
+.day i { position: absolute; bottom: 0; left: 0; right: 0; border-radius: 2px 2px 0 0; }
+.day .tot { background: var(--line-2); } .day .en { background: var(--accent); }
+.day:hover .tot { background: var(--ink-3); }
+.dayaxis { position: relative; height: 16px; margin: 3px 12px 8px; font: 9.5px var(--mono); color: var(--ink-3); }
+.dayaxis span { position: absolute; white-space: nowrap; }
+.three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.hist .lede { padding-left: 0; }
+table.auto { table-layout: auto; } table.auto th:first-child, table.auto td:first-child { width: auto; }
+
+/* drive list */
+.drv > div { min-width: 0; }
+.drv { display: grid; grid-template-columns: 34px minmax(0, 1fr) 38px; gap: 8px; align-items: center; width: 100%; text-align: left; padding: 5px 12px; border-left: 2px solid transparent; border-bottom: 1px solid #121922; }
+.drv:hover { background: var(--raised); }
+.drv[aria-current="true"] { background: #11222b; border-left-color: var(--accent); }
+.drv .id { font: 600 12px var(--mono); }
+.drv .meta { color: var(--ink-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drv .bar { height: 3px; background: var(--line); margin-top: 3px; border-radius: 2px; }
+.drv .bar i { display: block; height: 100%; border-radius: 2px; }
+.drv .ev { font: 11px var(--mono); color: var(--ink-2); text-align: right; }
+.tag { display: inline-block; font: 9.5px var(--mono); letter-spacing: .06em; padding: 0 4px; border-radius: 2px; border: 1px solid var(--line-2); color: var(--ink-2); vertical-align: 1px; }
+.sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+/* KPI tiles */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); }
+.kpi { background: var(--surface); padding: 10px 12px 11px; min-width: 0; }
+.kpi .v { font: 600 22px var(--sans); margin: 3px 0 1px; white-space: nowrap; }
+.kpi .v span { font-size: 12px; font-weight: 400; color: var(--ink-2); margin-left: 3px; }
+.kpi .s { color: var(--ink-2); font-size: 11px; }
+.kpi .duo { display: flex; gap: 16px; }
+.kpi .duo .v { font-size: 18px; }
+.st { font: 600 11px var(--mono); }
+.st.good { color: #53c556; } .st.critical { color: #f0696a; }
+
+/* fleet matrix */
+.matrix { padding: 4px 12px 12px; }
+.mrow { display: grid; grid-template-columns: 250px 1fr 30px; align-items: center; gap: 6px; }
+.mrow .name { color: var(--ink-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mrow .name b { font: 600 10px var(--mono); color: var(--ink); display: inline-block; width: 34px; }
+.mrow .tot { font: 11px var(--mono); color: var(--ink-2); text-align: right; }
+.cells { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; }
+.cells button { height: 13px; padding: 0; background: #111822; min-width: 0; }
+.cells.bars { align-items: end; height: 46px; margin-bottom: 4px; }
+.cells.bars button { height: 100%; background: none; display: flex; align-items: flex-end; }
+.cells.bars button i { display: block; width: 100%; border-radius: 2px 2px 0 0; min-height: 1px; }
+.cells button.dim { opacity: .18; }
+.cells button.sel { outline: 1px solid var(--accent); outline-offset: 0; z-index: 1; }
+.cells button:hover { outline: 1px solid var(--ink-2); z-index: 2; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ink-2); font-size: 11px; padding: 0 12px 8px; }
+.legend .ln { display: inline-block; width: 14px; height: 2px; vertical-align: 3px; margin-right: 5px; }
+
+.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1px; background: var(--line); }
+table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+th, td { padding: 4px 12px; text-align: right; border-bottom: 1px solid #121922; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; color: var(--ink-2); white-space: normal; width: 46%; }
+table { table-layout: fixed; }
+thead th { font: 10px var(--mono); letter-spacing: .04em; color: var(--ink-3); text-transform: uppercase; font-weight: 400; white-space: normal; vertical-align: bottom; }
+td.na { color: var(--ink-3); }
+.split { padding: 2px 12px 12px; }
+.split h3 { font: 11px var(--sans); color: var(--ink-2); margin: 8px 0 5px; font-weight: 400; }
+.segbar { display: flex; gap: 2px; height: 14px; }
+.segbar i { display: block; min-width: 2px; border-radius: 2px; }
+.seglegend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 5px; color: var(--ink-2); font-size: 11px; }
+.seglegend b { color: var(--ink); font-weight: 600; margin-left: 4px; }
+.rank { display: grid; grid-template-columns: minmax(0, 1fr) 90px 34px; gap: 8px; align-items: center; font-size: 11.5px; padding: 3px 0; }
+.rank .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank .br { height: 6px; background: var(--line); border-radius: 2px; }
+.rank .br i { display: block; height: 100%; background: var(--neutral); border-radius: 2px; }
+.rank .ct { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.drv .when { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist { padding: 0 12px 10px; }
+.hist h3 { font: 11px var(--sans); color: var(--ink-2); margin: 6px 0 4px; font-weight: 400; }
+.hist h3 b { color: var(--ink); font-weight: 600; }
+.hist svg { display: block; width: 100%; height: 84px; }
+.hist rect.b { fill: var(--bar, var(--neutral)); }
+.hist rect.b:hover, .hist rect.hit:hover + rect.b { fill: var(--ink); }
+.axis text { fill: var(--ink-3); font: 9.5px var(--mono); }
+
+/* inspector */
+.insp-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px 4px; flex-wrap: wrap; }
+.insp-head .title { font: 600 14px var(--mono); }
+.insp-head .facts { color: var(--ink-2); font-size: 11.5px; }
+.insp-head .seg { margin-left: auto; }
+.tracks { position: relative; padding: 0 12px 10px; user-select: none; }
+.track { position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr); border-top: 1px solid var(--line); }
+.track .tl { padding: 6px 8px 0 0; color: var(--ink-2); font-size: 11px; }
+.track .tl b { display: block; color: var(--ink); font-weight: 600; font-size: 11.5px; }
+.track .tl span { display: block; white-space: nowrap; }
+.track canvas { display: block; width: 100%; cursor: crosshair; }
+.lane { position: relative; height: 22px; }
+.chip { position: absolute; top: 3px; transform: translateX(-50%); font: 600 9.5px var(--mono); padding: 1px 4px; border-radius: 2px; background: #1b2530; border: 1px solid var(--line-2); color: var(--ink); white-space: nowrap; }
+.chip.live { border-color: #2c5b66; color: var(--accent); }
+.chip:hover, .chip.on { background: var(--accent); color: #04212a; border-color: var(--accent); z-index: 3; }
+.hint { color: var(--ink-3); font-size: 11px; padding: 0 12px 10px; }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: #0a0e13f2; border: 1px solid var(--line-2); border-radius: 4px; padding: 7px 9px; font-size: 11.5px; min-width: 150px; max-width: 300px; display: none; box-shadow: 0 6px 24px #000a; }
+#tip .th { font: 10.5px var(--mono); color: var(--ink-2); margin-bottom: 4px; }
+#tip .tr { display: flex; gap: 8px; align-items: center; }
+#tip .tr .k { width: 12px; height: 2px; flex: none; }
+#tip .tr .n { color: var(--ink-2); flex: 1; }
+#tip .tr .x { font-weight: 600; font-variant-numeric: tabular-nums; }
+#tip .sep { height: 1px; background: var(--line); margin: 4px 0; }
+
+.scene { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 12px; padding: 4px 12px 10px; align-items: stretch; }
+.vidbox { position: relative; background: #000; aspect-ratio: 526 / 330; min-width: 0; }
+.vidbox video { width: 100%; height: 100%; display: block; object-fit: fill; }
+.vidbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#noVid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--ink-2); background: var(--raised); }
+.bevbox { position: relative; background: var(--raised); min-height: 220px; }
+.bevbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* events */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; }
+.chips button { font: 10.5px var(--mono); padding: 2px 7px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--ink-2); }
+.chips button[aria-pressed="true"] { background: #16303a; color: var(--accent); border-color: #2c5b66; }
+.evt { display: block; width: 100%; text-align: left; padding: 7px 12px; border-bottom: 1px solid #121922; border-left: 2px solid transparent; }
+.evt:hover { background: var(--raised); }
+.evt.on { background: #11222b; border-left-color: var(--accent); }
+.evt .top { display: flex; gap: 6px; align-items: baseline; }
+.evt .code { font: 600 10px var(--mono); padding: 0 4px; border: 1px solid var(--line-2); border-radius: 2px; }
+.evt .code.live { color: var(--accent); border-color: #2c5b66; }
+.evt .what { font-weight: 600; }
+.vidtag { font: 600 9.5px var(--mono); color: #04212a; background: var(--accent); border-radius: 2px; padding: 0 4px; white-space: nowrap; }
+.evt .where { margin-left: auto; font: 11px var(--mono); color: var(--ink-2); }
+.evt .nums { color: var(--ink-2); font-size: 11px; margin-top: 2px; }
+.evt .note { margin-top: 3px; font-size: 11px; color: var(--ink); border-left: 2px solid var(--line-2); padding-left: 6px; }
+.empty { color: var(--ink-3); padding: 14px 12px; }
+:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+@media (max-width: 1250px) { .app { grid-template-columns: 228px minmax(0, 1fr) 280px; } .kpis { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } .three { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><b>COMMA</b>LYTICS</div>
+    <nav class="nav" id="pageNav" aria-label="Views"></nav>
+    <div class="spacer"></div>
+    <div class="seg" id="rangeFilter"></div>
+    <div class="seg" id="groupFilter"></div>
+    <span class="pill" id="pillScope"></span>
+    <span class="pill" id="pillFault"></span>
+  </header>
+
+  <div class="col" data-v="drives">
+    <h2>Drives <small id="drvCount"></small></h2>
+    <div class="seg" id="sortBy" style="margin: 0 12px 8px"></div>
+    <div class="scroll" id="drives"></div>
+  </div>
+
+  <main>
+    <div class="kpis" id="kpis" data-v="overview"></div>
+    <div class="panel" data-v="overview">
+      <h2>Driving by day <small>minutes moving, and how much of it openpilot was engaged</small></h2>
+      <div id="days"></div>
+    </div>
+    <div class="panel" data-v="overview">
+      <h2>Where openpilot is used <small>by speed</small></h2>
+      <table id="bands" class="auto"></table>
+    </div>
+    <div class="panel" data-v="overview">
+      <h2>Every drive <small>one column per drive, oldest to newest; click to open</small></h2>
+      <div class="legend" id="groupLegend"></div>
+      <div class="matrix" id="matrix"></div>
+    </div>
+    <div class="panel" data-v="overview">
+      <h2>By software build <small>does a new build drive differently?</small></h2>
+      <table id="builds"></table>
+    </div>
+
+    <div class="panel" id="inspector" data-v="drives">
+      <div class="insp-head">
+        <span class="title" id="inspTitle"></span>
+        <span class="facts" id="inspFacts"></span>
+        <div class="seg" id="zoomBtns"></div>
+      </div>
+      <div class="legend">
+        <span><i class="ln" style="background:var(--cam)"></i>Lead from camera only</span>
+        <span><i class="ln" style="background:var(--rad)"></i>Lead with radar</span>
+        <span><i class="ln" style="background:var(--car)"></i>What the car did</span>
+        <span><i class="ln" style="background:var(--ink-2)"></i>Raw radar target</span>
+        <span>Plan set by: <i class="sw" style="background:var(--src-0);margin-left:4px"></i>cruise setting <i class="sw" style="background:var(--src-1);margin-left:8px"></i>lead car <i class="sw" style="background:var(--src-2);margin-left:8px"></i>driving model</span>
+      </div>
+      <div class="scene">
+        <div class="vidbox" id="vidbox"><video id="vid" controls muted playsinline preload="auto"></video><canvas id="ov"></canvas>
+          <div id="noVid">No dashcam clip at this moment. Pick an event marked ▶ VIDEO in the Events list.</div></div>
+        <div class="bevbox"><canvas id="bev"></canvas></div>
+      </div>
+      <div class="tracks" id="tracks"></div>
+      <div class="hint">Scroll to zoom, drag to pan, double-click to reset. Left and right arrow keys step between this drive's events; space plays the clip.</div>
+    </div>
+
+    <div class="two" data-v="driving">
+      <div class="panel">
+        <h2>Stops <small>from speed, with openpilot controlling speed</small></h2>
+        <div class="hist" id="stops"></div>
+      </div>
+      <div class="panel">
+        <h2>Following gap <small>seconds behind the car ahead</small></h2>
+        <div class="hist" id="gaps"></div>
+      </div>
+    </div>
+    <div class="panel" data-v="driving">
+      <h2>Comfort <small>how hard and how abruptly the car speeds up and slows down</small></h2>
+      <table id="comfort" class="auto"></table>
+    </div>
+    <div class="two" data-v="driving">
+      <div class="panel">
+        <h2>Steering <small>how closely the car followed the path openpilot asked for</small></h2>
+        <div class="hist" id="steerHist"></div>
+      </div>
+      <div class="panel">
+        <h2>What set openpilot's speed plan <small>share of moving time</small></h2>
+        <div class="split" id="sources"></div>
+      </div>
+    </div>
+
+    <div class="two" data-v="takeovers">
+      <div class="panel">
+        <h2>Takeovers and overrides <small>by who controlled speed</small></h2>
+        <table id="takes"></table>
+      </div>
+      <div class="panel">
+        <h2>Why openpilot disengaged <small id="disCount"></small></h2>
+        <div class="split" id="reasons"></div>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpisRadar" data-v="radar"></div>
+    <div class="panel" data-v="radar">
+      <h2>A new car ahead <small>which reported it first, the camera or the radar?</small></h2>
+      <div class="hist" id="newLead"></div>
+    </div>
+    <div class="panel" data-v="radar">
+      <h2>Everything the radar tracks <small>its full object list, which openpilot does not use</small></h2>
+      <div class="hist" id="objPanel"></div>
+    </div>
+    <div class="two" data-v="radar">
+      <div class="panel">
+        <h2>How the car was driven <small>by who controlled speed</small></h2>
+        <table id="modes"></table>
+      </div>
+      <div class="panel">
+        <h2>Radar replay against camera replay <small>the same drives planned twice</small></h2>
+        <div class="hist" id="hists"></div>
+      </div>
+    </div>
+  </main>
+
+  <div class="col" data-v="drives">
+    <h2>Events <small id="evtCount"></small></h2>
+    <div class="seg" id="evtScope" style="margin: 0 12px 8px"></div>
+    <div class="chips" id="kindChips"></div>
+    <div class="scroll" id="events"></div>
+  </div>
+</div>
+<div id="tip"></div>
+<!--BLOBS-->
+<script>
+"use strict";
+const META = /*META*/null;
+const DT = META.dt, D = META.drives, E = META.events;
+const CH = Object.fromEntries(META.channels.map(([n, s], i) => [n, { i, s }]));
+const FLAG = Object.fromEntries(META.flags.map((n, i) => [n, 1 << i]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { cam: css("--cam"), rad: css("--rad"), car: css("--car"), ink: css("--ink"), ink2: css("--ink-2"), ink3: css("--ink-3"),
+            src: [css("--src-0"), css("--src-1"), css("--src-2")], line: css("--line"), line2: css("--line-2"), neutral: css("--neutral"), accent: css("--accent"), surface: css("--surface") };
+
+const GROUPS = {
+  stock: { name: "Toyota cruise", long: "Toyota's own cruise control", color: C.neutral },
+  alpha_cam: { name: "Alpha long, camera", long: "openpilot controls speed, camera leads only", color: C.cam },
+  alpha_radar: { name: "Alpha long, radar", long: "openpilot controls speed, camera + radar leads", color: C.rad },
+};
+const KINDS = {
+  less_braking: { code: "LB", name: "Radar plan brakes less", src: "replay" },
+  more_braking: { code: "MB", name: "Radar plan brakes more", src: "replay" },
+  radar_farther: { code: "RF", name: "Radar sees lead farther", src: "replay" },
+  phantom_lead: { code: "PH", name: "Radar-only lead while moving", src: "replay" },
+  radar_only_fcw: { code: "RW", name: "Collision warning, radar replay only", src: "replay" },
+  radar_fault: { code: "FLT", name: "Radar fault (replay)", src: "replay" },
+  brake_override: { code: "BRK", name: "Driver braked while engaged", src: "live" },
+  gas_override: { code: "GAS", name: "Driver pressed gas while engaged", src: "live" },
+  op_fcw: { code: "FCW", name: "openpilot collision warning", src: "live" },
+  radar_fault_alert: { code: "ALR", name: "Radar fault alert", src: "live" },
+  toyota_fcw: { code: "TFW", name: "Toyota collision warning", src: "live" },
+  toyota_aeb: { code: "AEB", name: "Toyota automatic braking", src: "live" },
+  disengage: { code: "DIS", name: "openpilot disengaged", src: "live" },
+  op_stop: { code: "STP", name: "Stop by openpilot", src: "live" },
+  new_lead: { code: "NEW", name: "New car ahead", src: "replay" },
+  still_object: { code: "OBJ", name: "Standing object in the path", src: "replay" },
+  alert: { code: "ALT", name: "Alert", src: "live" },
+  steer_limit: { code: "STL", name: "Steering at its limit", src: "live" },
+  lane_change: { code: "LC", name: "Lane change", src: "live" },
+  lane_change_blocked: { code: "LCB", name: "Lane change blocked by blind spot", src: "live" },
+};
+const TAKE = { turn: "before a turn", parked: "end of drive", holding: "kept straight, openpilot holding speed", braking: "kept straight, openpilot already braking" };
+const AFTER = { turn: "before a turn", parked: "end of drive" };
+const MODE_NAMES = { op: "openpilot", toyota: "Toyota cruise", you: "You" };
+const MATRIX_KINDS = ["less_braking", "more_braking", "radar_farther", "phantom_lead", "radar_only_fcw", "brake_override", "gas_override", "toyota_fcw", "disengage", "steer_limit", "lane_change", "lane_change_blocked"];
+
+D.forEach((d, i) => { d.idx = i; d.id = d.route.slice(6, 8).toUpperCase(); d.events = []; });
+E.forEach((e, i) => { e.n = i; D[e.d].events.push(e); });
+D.forEach(d => d.events.sort((a, b) => a.i - b.i));
+E.forEach(e => { e.video = D[e.d].clips.some(c => e.i >= c.i0 && e.i <= c.i0 + c.len / DT - 1); });
+
+const S = { group: "all", sort: "time", drive: null, kinds: new Set(), scope: "all", videoOnly: false, event: null, x0: 0, x1: 1, cur: null };
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const f = (x, n = 1) => x == null || Number.isNaN(x) ? "–" : x.toFixed(n);
+const hrs = n => n * DT / 3600, mins = n => n * DT / 60;
+const when = (d, long) => d.wall == null ? "" : new Date(d.wall * 1000).toLocaleString(undefined, long
+  ? { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }
+  : { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const clock = i => { const s = Math.max(0, i * DT); return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); };
+S.range = "all"; S.page = "overview";
+const inRange = d => S.range === "all" || d.wall == null || d.wall * 1000 >= Date.now() - (+S.range) * 864e5;
+const inScope = d => (S.group === "all" || d.group === S.group) && inRange(d);
+const addH = (ds, fn) => ds.reduce((o, d) => { const h = fn(d); return o ? o.map((v, i) => v + h[i]) : h.slice(); }, null) || [];
+const total = a => a.reduce((x, y) => x + y, 0);
+const PAGES = [["overview", "Overview"], ["drives", "Drives"], ["driving", "Driving"], ["takeovers", "Takeovers"], ["radar", "Radar"]];
+function showPage(p) {
+  S.page = p; document.querySelector(".app").dataset.page = p;
+  history.replaceState(null, "", "#" + p);
+  document.querySelectorAll("[data-v]").forEach(n => { n.hidden = n.dataset.v !== p; });
+  [...document.getElementById("pageNav").children].forEach((b, i) => PAGES[i][0] === p ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  document.querySelector("main").scrollTop = 0;
+}
+function table(id, head, rows) {
+  const t = document.getElementById(id), th = el("thead"), hr = el("tr"), tb = el("tbody");
+  head.forEach(h => hr.append(h instanceof Node ? h : el("th", "", h))); th.append(hr);
+  rows.forEach(r => { const tr = el("tr"); r.forEach(c => tr.append(el("td", c == null || c === "–" ? "na" : "", c == null ? "–" : c))); tb.append(tr); });
+  t.replaceChildren(th, tb);
+}
+const sum = (ds, fn) => ds.reduce((a, d) => a + fn(d), 0);
+
+function segmented(host, options, get, set) {
+  host.replaceChildren(...options.map(([val, label]) => {
+    const b = el("button", "", label);
+    b.setAttribute("aria-pressed", get() === val);
+    b.onclick = () => { set(val); [...host.children].forEach((c, i) => c.setAttribute("aria-pressed", options[i][0] === get())); };
+    return b;
+  }));
+}
+
+/* ---------- tooltip ---------- */
+const tip = document.getElementById("tip");
+function showTip(x, y, head, rows) {
+  tip.replaceChildren(el("div", "th", head), ...rows.map(r => {
+    if (r === "-") return el("div", "sep");
+    const row = el("div", "tr");
+    const k = el("span", "k"); if (r.c) k.style.background = r.c;
+    row.append(k, el("span", "n", r.n), el("span", "x", r.v));
+    return row;
+  }));
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(innerWidth - w - 8, x + 14) + "px";
+  tip.style.top = Math.max(8, Math.min(innerHeight - h - 8, y + 14)) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+function hover(node, fn) {
+  node.addEventListener("pointermove", ev => { const [h, rows] = fn(); showTip(ev.clientX, ev.clientY, h, rows); });
+  node.addEventListener("pointerleave", hideTip);
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); const [h, rows] = fn(); showTip(r.right, r.top, h, rows); });
+  node.addEventListener("blur", hideTip);
+}
+
+/* ---------- header, KPIs ---------- */
+function renderKpis() {
+  const ds = D.filter(inScope);
+  const moving = sum(ds, d => d.moving), lead = sum(ds, d => d.vis_lead);
+  const camN = sum(ds, d => d.cam_n), radN = sum(ds, d => d.rad_n);
+  const faults = sum(ds, d => d.fault + d.canerr + d.live.fault);
+  const flagged = E.filter(e => inScope(D[e.d]) && KINDS[e.k].src === "replay" && e.k !== "new_lead" && e.k !== "still_object").length;
+  const engH = hrs(sum(ds, d => d.en)), dis = sum(ds, d => d.dis.length), disTurn = sum(ds, d => d.dis_turn || 0);
+  const sOp = sum(ds, d => d.x.stop_op), sDrv = sum(ds, d => d.x.stop_drv);
+  const gap = addH(ds.filter(d => d.group !== "stock"), d => d.x.gap), gapMed = pct(gap, META.gap_bins, 0.5);
+  const st = addH(ds, d => d.st_hist), stIn = st.reduce((a, c, i) => a + (Math.abs((META.steer_bins[i] + META.steer_bins[i + 1]) / 2) < 0.2 ? c : 0), 0);
+  const tiles = [
+    ["Drives", `${ds.length}`, "", `${f(hrs(moving))} h moving, ${Math.round(sum(ds, d => d.km || 0)).toLocaleString()} km`],
+    ["openpilot engaged", moving ? f(100 * sum(ds, d => d.en) / moving, 0) : "–", "%",
+      `of moving time: steering ${f(hrs(sum(ds, d => d.lat)), 1)} h, speed ${f(hrs(sum(ds, d => d.eng)), 2)} h`],
+    ["Takeovers per engaged hour", engH > 0.05 ? f((dis - disTurn) / engH, 1) : "–", "", `not counting turns and parking; ${dis} takeovers in all`],
+    ["Stops openpilot made by itself", sOp + sDrv ? `${sOp}` : "–", sOp + sDrv ? `of ${sOp + sDrv}` : "", "from speed, with openpilot controlling speed"],
+    ["Typical following gap", gapMed == null ? "–" : f(gapMed, 1), gapMed == null ? "" : "s", "behind the car ahead, openpilot controlling speed"],
+    ["Steering on target", total(st) ? f(100 * stIn / total(st), 0) : "–", "%", "of hands-off steering within 0.2 m/s² of the path asked for"],
+    ["Radar faults", `${faults}`, "", null, faults ? ["critical", "▲ faults seen"] : ["good", "✓ none in any drive"]],
+    ["Camera lead confirmed by radar", lead ? f(100 * sum(ds, d => d.backed) / lead, 0) : "–", "%", `of ${f(hrs(lead), 1)} h with a lead ahead`],
+  ];
+  const rtiles = [
+    ["Lead distance jumps over 1 m", null, "", "per hour following a lead; fewer is steadier",
+      null, [[camN ? Math.round(sum(ds, d => d.cam_j) / hrs(camN)).toLocaleString() : "–", "camera", C.cam], [radN ? Math.round(sum(ds, d => d.rad_j) / hrs(radN)).toLocaleString() : "–", "radar", C.rad]]],
+    ["Plans differ by over 0.3 m/s²", moving ? f(100 * sum(ds, d => d.differ) / moving, 1) : "–", "%", "of moving time, radar replay vs camera replay"],
+    ["Hard braking asked (below −2 m/s²)", null, "", "seconds while moving, in the replays",
+      null, [[f(sum(ds, d => d.hard_vis) * DT, 0), "camera", C.cam], [f(sum(ds, d => d.hard_rad) * DT, 0), "radar", C.rad]]],
+    ["Flagged replay episodes", `${flagged}`, "", "where the radar changed the plan or the lead"],
+  ];
+  const paint = (id, tiles) => document.getElementById(id).replaceChildren(...tiles.map(([label, v, unit, sub, status, duo]) => {
+    const t = el("div", "kpi");
+    t.append(el("div", "lbl", label));
+    if (duo) {
+      const row = el("div", "duo");
+      duo.forEach(([val, name, color]) => {
+        const b = el("div"), vv = el("div", "v", val), s = el("span", "", name);
+        const sw = el("i", "sw"); sw.style.background = color; sw.style.marginLeft = "6px"; vv.append(sw, s); s.style.marginLeft = "0";
+        b.append(vv); row.append(b);
+      });
+      t.append(row);
+    } else {
+      const vv = el("div", "v", v); if (unit) vv.append(el("span", "", unit)); t.append(vv);
+    }
+    if (status) t.append(el("div", "st " + status[0], status[1]));
+    if (sub) t.append(el("div", "s", sub));
+    return t;
+  }));
+  paint("kpis", tiles); paint("kpisRadar", rtiles);
+  document.getElementById("pillScope").textContent = S.group === "all" ? `ALL ${D.length} DRIVES` : `${GROUPS[S.group].name.toUpperCase()} · ${ds.length} DRIVES`;
+  const p = document.getElementById("pillFault");
+  p.textContent = faults ? `▲ ${faults} RADAR FAULTS` : "✓ RADAR HEALTHY";
+  p.className = "pill " + (faults ? "warn" : "good");
+}
+
+/* ---------- drive list ---------- */
+function renderDrives() {
+  const ds = D.filter(inScope);
+  const key = { time: d => -d.idx, length: d => -d.moving, events: d => -d.events.length }[S.sort];
+  ds.sort((a, b) => key(a) - key(b));
+  const maxMov = Math.max(...D.map(d => d.moving), 1);
+  document.getElementById("drvCount").textContent = `${ds.length} of ${D.length}`;
+  const host = document.getElementById("drives");
+  host.replaceChildren(...ds.map(d => {
+    const b = el("button", "drv");
+    b.setAttribute("aria-current", S.drive === d);
+    b.dataset.idx = d.idx;
+    const mid = el("div");
+    const meta = el("div", "meta");
+    const sw = el("i", "sw"); sw.style.background = GROUPS[d.group].color;
+    meta.append(sw, `${f(mins(d.moving), 0)} min · ${d.moving ? f(100 * d.en / d.moving, 0) : 0}% engaged`); b.title = GROUPS[d.group].long;
+    if (d.wall != null) mid.append(el("div", "when", when(d)));
+    const bar = el("div", "bar"), fill = el("i");
+    fill.style.width = (100 * d.moving / maxMov) + "%"; fill.style.background = GROUPS[d.group].color;
+    bar.append(fill); mid.append(meta, bar);
+    b.append(el("span", "id", "#" + d.id), mid, el("span", "ev", d.events.length ? d.events.length + " ev" : ""));
+    b.onclick = () => selectDrive(d);
+    return b;
+  }));
+  if (!ds.length) host.append(el("div", "empty", "No drives of this kind yet."));
+}
+
+/* ---------- fleet matrix ---------- */
+function renderMatrix() {
+  const host = document.getElementById("matrix");
+  const maxMov = Math.max(...D.map(d => d.moving), 1);
+  const rows = [];
+  const mk = (label, code, cellFn, total) => {
+    const row = el("div", "mrow"), name = el("div", "name");
+    if (code) name.append(el("b", "", code)); name.append(label);
+    const cells = el("div", "cells" + (code ? "" : " bars"));
+    D.forEach(d => {
+      const b = el("button"); b.tabIndex = -1;
+      if (!inScope(d)) b.classList.add("dim");
+      if (S.drive === d) b.classList.add("sel");
+      cellFn(d, b);
+      b.onclick = () => { showPage("drives"); selectDrive(d); };
+      cells.append(b);
+    });
+    row.append(name, cells, el("div", "tot", total));
+    return row;
+  };
+  rows.push(mk("Minutes moving", null, (d, b) => {
+    const i = el("i"); i.style.height = Math.max(2, 100 * d.moving / maxMov) + "%"; i.style.background = GROUPS[d.group].color; b.append(i);
+    hover(b, () => ["Drive #" + d.id + (d.wall != null ? "  " + when(d) : ""), [{ n: GROUPS[d.group].long, v: "" }, { n: "openpilot engaged", v: (d.moving ? f(100 * d.en / d.moving, 0) : 0) + "%" }, { n: "Moving", v: f(mins(d.moving), 1) + " min" }, { n: "Top speed", v: d.vmax + " km/h" }, { n: "Events", v: String(d.events.length) }]]);
+  }, ""));
+  MATRIX_KINDS.forEach(k => {
+    let total = 0;
+    rows.push(mk(KINDS[k].name, KINDS[k].code, (d, b) => {
+      const n = d.events.filter(e => e.k === k).length; total += inScope(d) ? n : 0;
+      // one hue, stepped by count
+      if (n) b.style.background = ["#1b64be", "#338ced", "#84b9f3"][Math.min(n, 3) - 1];
+      hover(b, () => ["Drive #" + d.id, [{ n: KINDS[k].name, v: String(n) }]]);
+    }, ""));
+    rows[rows.length - 1].lastChild.textContent = total;
+  });
+  host.replaceChildren(...rows);
+  const leg = document.getElementById("groupLegend");
+  leg.replaceChildren(...Object.values(GROUPS).map(g => { const s = el("span"); const sw = el("i", "sw"); sw.style.background = g.color; s.append(sw, g.long); return s; }),
+    (() => { const s = el("span"); [["#1b64be", "1"], ["#338ced", "2"], ["#84b9f3", "3+ events"]].forEach(([c, t]) => { const sw = el("i", "sw"); sw.style.background = c; sw.style.marginLeft = "6px"; s.append(sw, t); }); return s; })());
+}
+
+/* ---------- mode table ---------- */
+function pct(hist, bins, p) {
+  const tot = hist.reduce((a, b) => a + b, 0); if (!tot) return null;
+  let acc = 0;
+  for (let i = 0; i < hist.length; i++) { acc += hist[i]; if (acc >= p * tot) return (bins[i] + bins[i + 1]) / 2; }
+  return null;
+}
+function renderModes() {
+  const cols = ["stock", "alpha_cam", "alpha_radar"].map(g => D.filter(d => d.group === g && inRange(d)));
+  const perH = (ds, fn) => { const h = hrs(sum(ds, d => d.live.eng)); return h > 0 ? f(sum(ds, fn) / h, 1) : null; };
+  const track = (ds, p) => { const h = META.track_bins.slice(0, -1).map((_, i) => sum(ds, d => d.live.track[i])); const v = pct(h, META.track_bins, p); return v == null ? null : f(v, 2); };
+  const alpha = fn => [null, fn(cols[1]), fn(cols[2])];
+  const rows = [
+    ["Drives", cols.map(ds => String(ds.length))],
+    ["Hours moving", cols.map(ds => f(hrs(sum(ds, d => d.moving)), 1))],
+    ["Share of moving time with openpilot steering, %", cols.map(ds => { const m = sum(ds, d => d.moving); return m ? f(100 * sum(ds, d => d.lat) / m, 0) : null; })],
+    ["Disengagements per hour engaged", cols.map(ds => { const h = hrs(sum(ds, d => d.en)); return h > 0.05 ? f(sum(ds, d => d.dis.length) / h, 1) : null; })],
+    ["… not counting turns and the end of the drive", cols.map(ds => { const h = hrs(sum(ds, d => d.en)); return h > 0.05 ? f(sum(ds, d => d.dis.length - (d.dis_turn || 0)) / h, 1) : null; })],
+    ["Steering overrides per hour of openpilot steering", cols.map(ds => { const h = hrs(sum(ds, d => d.lat)); return h > 0.05 ? f(sum(ds, d => d.steer_over) / h, 1) : null; })],
+    ["Steering error, typical / worst 5% (m/s² sideways)", cols.map(ds => { const h = META.track_bins.slice(0, -1).map((_, i) => sum(ds, d => d.st_abs[i])); const m = pct(h, META.track_bins, 0.5), p = pct(h, META.track_bins, 0.95); return m == null ? null : `${f(m, 2)} / ${f(p, 2)}`; })],
+    ["Seconds at the steering limit per hour of steering", cols.map(ds => { const h = hrs(sum(ds, d => d.lat)); return h > 0.05 ? f(sum(ds, d => d.st_limit) * DT / h, 1) : null; })],
+    ["Lane changes with openpilot", cols.map(ds => ds.length ? String(sum(ds, d => d.lane_changes)) : null)],
+    ["… blocked because a car was in the blind spot", cols.map(ds => ds.length ? String(sum(ds, d => d.lc_blocked)) : null)],
+    ["Share of moving time with a car in a blind spot, %", cols.map(ds => { const m = sum(ds, d => d.moving); return m ? f(100 * sum(ds, d => d.bs) / m, 0) : null; })],
+    ["Hours with openpilot controlling speed", alpha(ds => ds.length ? f(hrs(sum(ds, d => d.live.eng)), 2) : null)],
+    ["Following a lead that radar confirmed, %", alpha(ds => { const fo = sum(ds, d => d.live.follow); return fo ? f(100 * sum(ds, d => d.live.follow_radar) / fo, 0) : null; })],
+    ["Driver brake overrides per hour", alpha(ds => perH(ds, d => d.live.brake_over))],
+    ["… before a turn or at the end of the drive", alpha(ds => perH(ds, d => (d.live.brake_turn || 0) + (d.live.brake_parked || 0)))],
+    ["… kept straight, openpilot holding speed", alpha(ds => perH(ds, d => d.live.brake_holding || 0))],
+    ["… kept straight, openpilot already braking", alpha(ds => perH(ds, d => d.live.brake_braking || 0))],
+    ["… with a lead closing fast (under 6 s to contact)", alpha(ds => ds.length ? String(sum(ds, d => d.live.brake_over_ttc6)) : null)],
+    ["Driver gas overrides per hour", alpha(ds => perH(ds, d => d.live.gas_over))],
+    ["openpilot collision warnings", alpha(ds => ds.length ? String(sum(ds, d => d.live.fcw)) : null)],
+    ["Radar fault alerts", alpha(ds => ds.length ? String(sum(ds, d => d.live.fault)) : null)],
+    ["Seconds commanding harder than −2 m/s²", alpha(ds => ds.length ? f(sum(ds, d => d.live.hard_cmd) * DT, 1) : null)],
+    ["Car vs command 0.3 s later, median m/s²", alpha(ds => track(ds, 0.5))],
+    ["Car vs command 0.3 s later, 95th percentile", alpha(ds => track(ds, 0.95))],
+  ];
+  const a = D.reduce((o, d) => { for (const k in d.acc) o[k] = (o[k] || 0) + d.acc[k]; return o; }, {});
+  const groupHead = () => [el("th", "", "Measure"), ...["stock", "alpha_cam", "alpha_radar"].map(g => { const th = el("th"); const sw = el("i", "sw"); sw.style.background = GROUPS[g].color; th.append(sw, GROUPS[g].name); return th; })];
+  const isTake = n => /Disengagement|not counting turns|Steering overrides|Lane changes|blocked because|blind spot|brake overrides|before a turn or at|kept straight|closing fast|gas overrides/.test(n);
+  table("takes", groupHead(), [["Hours with openpilot engaged", ...cols.map(ds => f(hrs(sum(ds, d => d.en)), 2))], ...rows.filter(r => isTake(r[0])).map(([n, vals]) => [n, ...vals])]);
+  const t = document.getElementById("modes");
+  const head = el("thead"), hr = el("tr"); hr.append(...groupHead());
+  head.append(hr);
+  const body = el("tbody");
+  rows.filter(r => !isTake(r[0])).forEach(([name, vals]) => { const tr = el("tr"); tr.append(el("td", "", name)); vals.forEach(v => tr.append(el("td", v == null ? "na" : "", v == null ? "–" : v))); body.append(tr); });
+  if (!cols[2].length) { const tr = el("tr"), td = el("td", "na", "No alpha long drives with live radar leads yet. This column fills in after the next evaluation run."); td.colSpan = 4; td.style.whiteSpace = "normal"; tr.append(td); body.append(tr); }
+  if (a.n) {
+    const tr = el("tr"), td = el("td"); td.colSpan = 4; td.style.whiteSpace = "normal"; td.style.color = "var(--ink)";
+    td.textContent = `Against Toyota's cruise (${f(hrs(a.n), 2)} h, cruise on, lead ahead): the camera plan is off by ${f(Math.sqrt(a.sv2 / a.n), 2)} m/s² RMS and the radar plan by ${f(Math.sqrt(a.sr2 / a.n), 2)}. Of ${a.onsets} times Toyota began braking, the radar plan also braked ${a.on_rad} times and the camera plan ${a.on_vis}.`;
+    tr.append(td); body.append(tr);
+  }
+  t.replaceChildren(head, body);
+}
+
+/* ---------- plan source and disengagement reasons ---------- */
+function renderSplit() {
+  const ds = D.filter(inScope), host = document.getElementById("sources");
+  const bar = (title, counts) => {
+    const tot = counts.reduce((a, b) => a + b, 0), wrap = el("div");
+    wrap.append(el("h3", "", `${title} (${tot ? f(hrs(tot), 1) + " h" : "no data yet"})`));
+    if (!tot) return wrap;
+    const b = el("div", "segbar"), lg = el("div", "seglegend");
+    counts.forEach((c, k) => {
+      const seg = el("i"); seg.style.flex = `${c} 1 0`; seg.style.background = C.src[k]; if (c) b.append(seg);
+      hover(seg, () => [META.sources[k], [{ n: "Share", v: f(100 * c / tot, 1) + "%" }, { n: "Time", v: f(c * DT / 60, 1) + " min" }]]);
+      const it = el("span"), sw = el("i", "sw"); sw.style.background = C.src[k]; it.append(sw, META.sources[k], el("b", "", f(100 * c / tot, 0) + "%")); lg.append(it);
+    });
+    wrap.append(b, lg);
+    return wrap;
+  };
+  host.replaceChildren(bar("All moving time, including what openpilot would have done under Toyota cruise", [0, 1, 2].map(k => sum(ds, d => d.src_all[k]))),
+                       bar("While openpilot was controlling speed", [0, 1, 2].map(k => sum(ds, d => d.src_eng[k]))));
+  const counts = new Map();
+  ds.forEach(d => d.dis.forEach(r => counts.set(r, (counts.get(r) || 0) + 1)));
+  const rows = [...counts].sort((a, b) => b[1] - a[1]), total = rows.reduce((a, r) => a + r[1], 0), max = rows.length ? rows[0][1] : 1;
+  const engH = hrs(sum(ds, d => d.en));
+  document.getElementById("disCount").textContent = total ? `${total} in ${f(engH, 1)} h engaged` : "";
+  const rh = document.getElementById("reasons");
+  rh.replaceChildren(...rows.slice(0, 8).map(([name, c]) => {
+    const r = el("div", "rank"), br = el("div", "br"), fill = el("i"); fill.style.width = 100 * c / max + "%"; br.append(fill);
+    r.append(el("span", "nm", name), br, el("span", "ct", String(c))); r.title = name;
+    return r;
+  }));
+  if (!rows.length) rh.append(el("div", "empty", "No disengagements recorded for these drives yet."));
+}
+
+/* ---------- per-build comparison ---------- */
+const buildName = b => !b ? "Not recorded" : `${b.version} · ${b.branch} · ${(b.src || b.commit).slice(0, 7)}`;
+function renderBuilds() {
+  const ds = D.filter(inScope), groups = new Map();
+  ds.forEach(d => { const k = d.build ? d.build.commit : ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); });
+  const t = document.getElementById("builds"), head = el("thead"), hr = el("tr"), body = el("tbody");
+  ["Build", "Drives", "First drive", "Hours moving", "Engaged, % of moving", "Disengagements per engaged hour", "Hours openpilot controlled speed", "Brake overrides per hour of that"].forEach(h => hr.append(el("th", "", h)));
+  head.append(hr);
+  [...groups.values()].sort((a, b) => a[0].idx - b[0].idx).forEach(g => {
+    const tr = el("tr"), mov = sum(g, d => d.moving), en = hrs(sum(g, d => d.en)), eng = hrs(sum(g, d => d.live.eng));
+    const cells = [buildName(g[0].build), String(g.length), g[0].wall != null ? new Date(g[0].wall * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "–",
+      f(hrs(mov), 1), mov ? f(100 * sum(g, d => d.en) / mov, 0) : "–", en > 0.05 ? f(sum(g, d => d.dis.length) / en, 1) : "–",
+      eng > 0 ? f(eng, 2) : "–", eng > 0.05 ? f(sum(g, d => d.live.brake_over) / eng, 1) : "–"];
+    cells.forEach((c, i) => tr.append(el("td", c === "–" ? "na" : "", c)));
+    if (g[0].build) tr.title = `commit ${g[0].build.commit}` + (g[0].build.src_date ? `, source of ${g[0].build.src_date}` : "");
+    body.append(tr);
+  });
+  t.style.tableLayout = "auto";
+  t.replaceChildren(head, body);
+}
+
+/* ---------- histograms ---------- */
+function histogram(title, bold, bins, counts, unit, ticks, o = {}) {
+  const wrap = el("div"), h3 = el("h3"); h3.append(el("b", "", bold), " " + title); wrap.append(h3);
+  const NS = "http://www.w3.org/2000/svg", W = 400, H = 84, pb = 14, max = Math.max(...counts, 1);
+  const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("preserveAspectRatio", "none");
+  const bw = W / counts.length;
+  const mkr = (cls, x, y, w, h) => { const r = document.createElementNS(NS, "rect"); r.setAttribute("class", cls); r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", w); r.setAttribute("height", h); return r; };
+  counts.forEach((c, i) => {
+    const h = c ? Math.max(1.5, (H - pb - 4) * c / max) : 0;
+    const hit = mkr("hit", i * bw, 0, bw, H - pb); hit.setAttribute("fill", "transparent");
+    hover(hit, () => [i === 0 ? `${bins[1]} ${unit} or lower` : i === counts.length - 1 ? `${bins[i]} ${unit} or higher` : `${bins[i]} to ${bins[i + 1]} ${unit}`, [o.count ? { n: o.count, v: String(c) } : { n: "Time", v: c * DT >= 60 ? f(c * DT / 60, 1) + " min" : f(c * DT, 1) + " s" }]]);
+    svg.append(hit, Object.assign(mkr("b", i * bw + 1, H - pb - h, Math.max(1, bw - 2), h), {}));
+    svg.lastChild.style.pointerEvents = "none";
+  });
+  if (o.color) svg.style.setProperty("--bar", o.color);
+  const base = mkr("", 0, H - pb, W, 1); base.setAttribute("fill", C.line2); svg.append(base);
+  wrap.append(svg);
+  const ax = el("div"); ax.style.cssText = "position:relative;height:12px;margin-top:-12px;font:9.5px var(--mono);color:var(--ink-3)";
+  const lo = bins[0], hi = bins[bins.length - 1];
+  ticks.forEach(tv => { const s = el("span", "", String(tv)); s.style.cssText = `position:absolute;left:${100 * (tv - lo) / (hi - lo)}%;transform:translateX(${tv === lo ? 0 : tv === hi ? -100 : -50}%)`; ax.append(s); });
+  wrap.append(ax);
+  return wrap;
+}
+function renderHists() {
+  const ds = D.filter(inScope);
+  const add = key => META[key === "h_diff" ? "diff_bins" : "dist_bins"].slice(0, -1).map((_, i) => sum(ds, d => d[key][i]));
+  const dist = add("h_dist"), diff = add("h_diff");
+  const tot = a => a.reduce((x, y) => x + y, 0);
+  const moving = sum(ds, d => d.moving);
+  const within = dist.reduce((a, c, i) => a + (Math.abs((META.dist_bins[i] + META.dist_bins[i + 1]) / 2) < 1 ? c : 0), 0);
+  const st = META.steer_bins.slice(0, -1).map((_, i) => sum(ds, d => d.st_hist[i])), stN = tot(st);
+  const stIn = st.reduce((a, c, i) => a + (Math.abs((META.steer_bins[i] + META.steer_bins[i + 1]) / 2) < 0.2 ? c : 0), 0);
+  document.getElementById("steerHist").replaceChildren(
+    histogram("Sideways acceleration delivered minus asked, m/s², while openpilot steered hands-off above 11 km/h. Right of zero = turned more than asked.", stN ? `Within 0.2 m/s² ${f(100 * stIn / stN, 0)}% of the time (${f(hrs(stN), 1)} h).` : "No steering data yet.", META.steer_bins, st, "m/s²", [-1.5, -1, -0.5, 0, 0.5, 1, 1.5]));
+  document.getElementById("hists").replaceChildren(
+    histogram("Lead distance: radar minus camera, metres. The end bars hold everything beyond 5 m.", tot(dist) ? `${f(100 * within / tot(dist), 0)}% within 1 m.` : "No data.", META.dist_bins, dist, "m", [-5, -2.5, 0, 2.5, 5]),
+    histogram("Planned acceleration: radar minus camera, m/s², where they differ by over 0.05", moving ? `Same plan ${f(100 - 100 * tot(diff) / moving, 0)}% of the time.` : "No data.", META.diff_bins, diff, "m/s²", [-3, -2, -1, 0, 1, 2, 3]));
+}
+
+/* ---------- overview: by day, by speed ---------- */
+function renderDays() {
+  const by = new Map(), key = d => new Date(d.wall * 1000).toLocaleDateString("en-CA");
+  D.filter(d => inScope(d) && d.wall != null).forEach(d => { const o = by.get(key(d)) || { mov: 0, en: 0, n: 0, km: 0 }; o.mov += d.moving; o.en += d.en; o.n++; o.km += d.km || 0; by.set(key(d), o); });
+  const host = document.getElementById("days");
+  if (!by.size) return host.replaceChildren(el("div", "empty", "No dated drives in this range."));
+  const keys = [...by.keys()].sort(), days = [], noon = k => new Date(k + "T12:00");
+  for (let t = noon(keys[0]); t <= noon(keys[keys.length - 1]); t.setDate(t.getDate() + 1)) days.push(t.toLocaleDateString("en-CA"));
+  const max = Math.max(...[...by.values()].map(o => o.mov)), bars = el("div", "daybars"), axis = el("div", "dayaxis");
+  days.forEach((k, i) => {
+    const o = by.get(k), b = el("div", "day");
+    if (o) {
+      const a = el("i", "tot"), e = el("i", "en"); a.style.height = Math.max(3, 100 * o.mov / max) + "%"; e.style.height = 100 * o.en / max + "%"; b.append(a, e);
+      hover(b, () => [noon(k).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }), [{ n: "Drives", v: String(o.n) }, { n: "Moving", v: f(mins(o.mov), 0) + " min" }, { n: "Distance", v: f(o.km, 0) + " km" }, { n: "openpilot engaged", v: f(100 * o.en / o.mov, 0) + "%" }]]);
+    }
+    bars.append(b);
+    if (i === 0 || i === days.length - 1 || (noon(k).getDay() === 1 && i > 2 && i < days.length - 3)) {
+      const s = el("span", "", noon(k).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+      s.style.cssText = i === days.length - 1 ? "right:0" : `left:${100 * i / days.length}%`; axis.append(s);
+    }
+  });
+  const lg = el("div", "legend"); lg.style.paddingTop = "0";
+  [["var(--line-2)", "Minutes moving"], ["var(--accent)", "of which openpilot was engaged"]].forEach(([c, t]) => { const s = el("span"), sw = el("i", "sw"); sw.style.background = c; s.append(sw, t); lg.append(s); });
+  host.replaceChildren(lg, bars, axis);
+}
+function renderBands() {
+  const ds = D.filter(inScope), B = META.bands;
+  const name = i => i === 0 ? `Under ${B[1]} km/h` : i === B.length - 1 ? `Over ${B[i]} km/h` : `${B[i]} to ${B[i + 1]} km/h`;
+  table("bands", ["Speed", "Hours moving", "openpilot engaged, % of that", "openpilot controlling speed, %", "Takeovers per engaged hour, not counting turns", "Takeovers for a turn or parking"],
+    B.map((_, i) => {
+      const mov = sum(ds, d => d.x.band_mov[i]), en = sum(ds, d => d.x.band_en[i]), h = hrs(en);
+      return [name(i), f(hrs(mov), 1), mov ? f(100 * en / mov, 0) : null, mov ? f(100 * sum(ds, d => d.x.band_lon[i]) / mov, 0) : null,
+        h > 0.05 ? f(sum(ds, d => d.x.band_dis[i]) / h, 1) : null, String(sum(ds, d => d.x.band_dis_turn[i]))];
+    }));
+}
+
+/* ---------- driving: stops, following gap, comfort ---------- */
+function renderDriving() {
+  const ds = D.filter(inScope), sOp = sum(ds, d => d.x.stop_op), sDrv = sum(ds, d => d.x.stop_drv);
+  const gap = addH(ds, d => d.x.stop_gap), peak = addH(ds, d => d.x.stop_peak), go = addH(ds, d => d.x.go), gas = sum(ds, d => d.x.go_gas);
+  const typ = (h, bins, unit, n = 1) => total(h) ? `Typically ${f(pct(h, bins, 0.5), n)} ${unit}, from ${total(h)} stops.` : "None recorded yet.";
+  document.getElementById("stops").replaceChildren(
+    el("p", "lede", sOp + sDrv ? `openpilot brought the car to a stop by itself ${sOp} of ${sOp + sDrv} times. You braked for the other ${sDrv}.` : "No stops from speed with openpilot controlling speed in these drives."),
+    histogram("Metres behind the car ahead once stopped.", typ(gap, META.stopgap_bins, "m"), META.stopgap_bins, gap, "m", [0, 3, 6, 9, 12], { count: "Stops" }),
+    histogram("Hardest braking on the way to the stop, m/s².", typ(peak, META.decel_bins, "m/s²"), META.decel_bins, peak, "m/s²", [0, 1, 2, 3, 4], { count: "Stops" }),
+    histogram("Seconds from the car ahead moving off until this car moved." + (gas ? ` ${gas} needed the gas pedal.` : ""), typ(go, META.go_bins, "s"), META.go_bins, go, "s", [0, 1, 2, 3, 4, 5], { count: "Stops" }));
+  const gaps = ["stock", "alpha_cam", "alpha_radar"].map(g => [g, addH(ds.filter(d => d.group === g), d => d.x.gap)]).filter(([, h]) => total(h));
+  document.getElementById("gaps").replaceChildren(...(gaps.length ? gaps.map(([g, h]) =>
+    histogram(`${GROUPS[g].long}, above 18 km/h (${f(hrs(total(h)), 2)} h). The last bar holds 3.8 s and more.`, `Typical gap ${f(pct(h, META.gap_bins, 0.5), 1)} s.`, META.gap_bins, h, "s", [0, 1, 2, 3, 4], { color: GROUPS[g].color }))
+    : [el("div", "empty", "No time following a car in these drives.")]));
+  const A = META.acc_bins, J = META.jerk_bins;
+  table("comfort", ["Who controlled speed", "Hours", "Braking harder than −2 m/s², seconds per hour", "Accelerating harder than 1.5 m/s², seconds per hour", "Time with a noticeable jolt (over 1 m/s³), %", "Worst 5% of jolts, m/s³"],
+    Object.keys(MODE_NAMES).map(k => {
+      const n = sum(ds, d => d.x.comfort[k].n), a = addH(ds, d => d.x.comfort[k].a), j = addH(ds, d => d.x.comfort[k].j), h = hrs(n);
+      if (h < 0.05) return [MODE_NAMES[k], f(h, 2), null, null, null, null];
+      const part = (hist, test) => hist.reduce((s, c, i) => s + (test(i) ? c : 0), 0);
+      return [MODE_NAMES[k], f(h, 2), f(part(a, i => A[i + 1] <= -2) * DT / h, 0), f(part(a, i => A[i] >= 1.5) * DT / h, 0), f(100 * part(j, i => J[i] >= 1) / n, 1), f(pct(j, J, 0.95), 1)];
+    }));
+}
+
+/* ---------- radar: who reported a new car first ---------- */
+function renderNewLead() {
+  const ds = D.filter(inScope), all = addH(ds, d => d.x.new_lead), close = addH(ds, d => d.x.new_lead_close);
+  const o = [0, 1, 2].map(i => sum(ds, d => d.x.nl[i])), c = [0, 1, 2].map(i => sum(ds, d => d.x.nl_close[i])), n = total(o);
+  const host = document.getElementById("newLead");
+  if (!n) return host.replaceChildren(el("div", "empty", "No new cars ahead that both the camera and the radar reported in these drives."));
+  const three = el("div", "three");
+  three.append(
+    histogram("All distances. Camera's first sighting minus the radar's, seconds; right of zero means the radar was first.", `Camera first ${o[0]}, radar first ${o[1]}, together ${o[2]}.`, META.newlead_bins, all, "s", [-3, -2, -1, 0, 1, 2, 3], { count: "Times" }),
+    histogram("Closer than 40 m, where a car has usually cut in or pulled out.", `Camera first ${c[0]}, radar first ${c[1]}, together ${c[2]}.`, META.newlead_bins, close, "s", [-3, -2, -1, 0, 1, 2, 3], { count: "Times" }));
+  host.replaceChildren(el("p", "lede", `Above 29 km/h, ${n} times a new car appeared ahead and both sensors reported it. The radar here is the single target Toyota's cruise system has picked, before openpilot matches it to the camera.`), three);
+}
+
+function renderObjects() {
+  const ds = D.filter(d => inScope(d) && d.obj), host = document.getElementById("objPanel");
+  if (!ds.length) return host.replaceChildren(el("div", "empty", "No drives in this selection have the radar's object list yet. It is decoded for drives whose raw logs were still on the comma."));
+  const cls = {}; ds.forEach(d => { for (const k in d.obj.classes) cls[k] = (cls[k] || 0) + d.obj.classes[k]; });
+  const h = sum(ds, d => d.obj.secs) / 3600, acq = addH(ds, d => d.obj.acq), n = total(acq), still = sum(ds, d => d.obj.still), cam = sum(ds, d => d.obj.still_cam);
+  const names = [["car", "cars"], ["large vehicle", "large vehicles"], ["pedestrian", "pedestrians"], ["two-wheeler", "two-wheelers"], ["unclassified", "unclassified objects"]].filter(([k]) => cls[k]).map(([k, p]) => `${cls[k].toLocaleString()} ${p}`);
+  const three = el("div", "three"), right = el("div");
+  right.append(el("p", "lede", `Standing objects within 1.2 m of the car's path, closer than 60 m, while moving above 29 km/h: ${still} (${f(still / h, 1)} per hour). ${cam} of them ${cam === 1 ? "was a vehicle" : "were vehicles"} the car's own camera had matched. Each is in the Events list as OBJ.`),
+               el("p", "lede", "A low count with no false ones is what it would take for openpilot to trust this list for stopped cars."));
+  three.append(histogram("Seconds the object list had already been tracking a car when Toyota's cruise picked it as its target. The last bar holds 10 s and more.", n ? `Typically ${f(pct(acq, META.acq_bins, 0.5), 1)} s earlier, from ${n} pick-ups.` : "No pick-ups yet.", META.acq_bins, acq, "s", [0, 2, 4, 6, 8, 10], { count: "Pick-ups" }), right);
+  host.replaceChildren(el("p", "lede", `Decoded for ${ds.length} drives (${f(h, 1)} h). In that time the radar tracked ${names.join(", ")}. Open one of these drives to see them in the bird's-eye view.`), three);
+}
+
+/* ---------- drive inspector ---------- */
+const cache = new Map();
+async function loadDrive(d) {
+  if (cache.has(d.idx)) return cache.get(d.idx);
+  const bin = atob(document.getElementById("b" + d.idx).textContent);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const raw = new Int16Array(buf), n = d.n, out = {};
+  for (const [name, { i, s }] of Object.entries(CH)) {
+    if (name === "flags") { out.flags = raw.subarray(i * n, (i + 1) * n); continue; }
+    const a = new Float32Array(n), src = raw.subarray(i * n, (i + 1) * n);
+    for (let k = 0; k < n; k++) a[k] = src[k] === -32768 ? NaN : src[k] / s;
+    out[name] = a;
+  }
+  out.kph = out.v.map(x => x * 3.6);
+  cache.set(d.idx, out);
+  return out;
+}
+
+const TRACKS = [
+  { id: "speed", title: "Speed", unit: "km/h", h: 62, min0: true, series: [{ ch: "kph", name: "Speed", color: C.ink }] },
+  { id: "dist", title: "Distance to lead", unit: "m", h: 96, min0: true, cap: 150,
+    series: [{ ch: "raw_d", name: "Raw radar target", color: C.ink3, w: 1 }, { ch: "vis_d", name: "Camera only", color: C.cam }, { ch: "rad_d", name: "Camera + radar", color: C.rad }] },
+  { id: "vrel", title: "Closing speed", unit: "m/s", sub: "below 0 = catching up", h: 70, zero: true,
+    series: [{ ch: "vis_vrel", name: "Camera only", color: C.cam }, { ch: "rad_vrel", name: "Camera + radar", color: C.rad }] },
+  { id: "acc", title: "Acceleration", unit: "m/s²", sub: "plans vs the car", h: 110, zero: true, pad: [-2, 1],
+    series: [{ ch: "aEgo", name: "Car, measured", color: C.car }, { ch: "vis_a", name: "Camera-only plan", color: C.cam }, { ch: "rad_a", name: "Camera + radar plan", color: C.rad }, { ch: "cmd", name: "openpilot command", color: C.ink, w: 1 }] },
+  { id: "steer", title: "Steering", unit: "m/s² sideways", sub: "asked vs delivered", h: 84, zero: true, pad: [-1, 1],
+    series: [{ ch: "lat_act", name: "Car, measured", color: C.car }, { ch: "lat_des", name: "openpilot asked", color: C.ink, w: 1 }] },
+];
+const STRIPS = [["lat", "openpilot steering", C.accent], ["sat", "Steering at its limit", C.ink], ["steer", "Hands turning the wheel", C.ink2], ["engaged", "openpilot speed control", C.accent], ["src", "Speed plan set by", null], ["cruise_on", "Cruise on", C.neutral], ["rad_backed", "Lead confirmed by radar", C.rad], ["lane_change", "Lane change", C.accent], ["bs_left", "Blind spot, left", C.ink2], ["bs_right", "Blind spot, right", C.ink2], ["brake", "Brake pedal", C.ink], ["gas", "Gas pedal", C.ink2]];
+let canv = {}, laneEl = null, data = null;
+
+function buildTracks() {
+  const host = document.getElementById("tracks");
+  host.replaceChildren();
+  const lane = el("div", "track"); lane.append(el("div", "tl", "Events")); laneEl = el("div", "lane"); lane.append(laneEl); host.append(lane);
+  const mk = (id, labelNode, h) => {
+    const row = el("div", "track"), cv = el("canvas"); cv.style.height = h + "px"; cv.dataset.id = id;
+    row.append(labelNode, cv); host.append(row); canv[id] = cv; wire(cv);
+  };
+  TRACKS.forEach(t => {
+    const l = el("div", "tl"); l.append(el("b", "", t.title), el("span", "", t.unit)); if (t.sub) l.append(el("span", "", t.sub));
+    mk(t.id, l, t.h);
+  });
+  const l = el("div", "tl"); l.style.paddingTop = "3px";
+  STRIPS.forEach(([, name]) => { const s = el("span", "", name); s.style.cssText = "height:13px;line-height:13px;font-size:10.5px"; l.append(s); });
+  mk("strips", l, STRIPS.length * 13 + 18);
+  new ResizeObserver(() => draw()).observe(host);
+}
+
+function wire(cv) {
+  const xToI = ev => { const r = cv.getBoundingClientRect(); return S.x0 + (S.x1 - S.x0) * (ev.clientX - r.left) / r.width; };
+  cv.addEventListener("wheel", ev => {
+    if (!data) return; ev.preventDefault();
+    const c = xToI(ev), k = Math.exp(ev.deltaY * 0.0015);
+    if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { const dx = (S.x1 - S.x0) * ev.deltaX / cv.clientWidth; setView(S.x0 + dx, S.x1 + dx); }
+    else setView(c - (c - S.x0) * k, c + (S.x1 - c) * k);
+  }, { passive: false });
+  let drag = null;
+  cv.addEventListener("pointerdown", ev => { drag = { x: ev.clientX, x0: S.x0, x1: S.x1 }; cv.setPointerCapture(ev.pointerId); });
+  cv.addEventListener("pointerup", () => { drag = null; });
+  cv.addEventListener("pointermove", ev => {
+    if (!data) return;
+    if (drag) { const di = (drag.x1 - drag.x0) * (drag.x - ev.clientX) / cv.clientWidth; setView(drag.x0 + di, drag.x1 + di); hideTip(); return; }
+    if (!vid.paused) return;
+    S.cur = Math.max(0, Math.min(S.drive.n - 1, Math.round(xToI(ev)))); draw(); cursorTip(ev.clientX, ev.clientY);
+  });
+  cv.addEventListener("pointerleave", hideTip);
+  cv.addEventListener("dblclick", () => setView(0, S.drive.n));
+}
+function setView(a, b) {
+  const n = S.drive.n, min = 4 / DT;
+  let w = Math.max(min, Math.min(n, b - a));
+  a = Math.max(0, Math.min(n - w, a));
+  S.x0 = a; S.x1 = a + w; draw();
+}
+function cursorTip(x, y) {
+  const i = S.cur, fl = data.flags[i], rows = [];
+  const add = (ch, n, c, u, dp = 1) => { const v = data[ch][i]; rows.push({ n, c, v: Number.isNaN(v) ? "–" : f(v, dp) + " " + u }); };
+  add("kph", "Speed", C.ink, "km/h", 0); rows.push("-");
+  add("vis_d", "Lead, camera only", C.cam, "m"); add("rad_d", "Lead, camera + radar", C.rad, "m"); add("raw_d", "Raw radar target", C.ink3, "m"); rows.push("-");
+  add("vis_vrel", "Closing, camera only", C.cam, "m/s"); add("rad_vrel", "Closing, camera + radar", C.rad, "m/s"); rows.push("-");
+  add("vis_a", "Plan, camera only", C.cam, "m/s²", 2); add("rad_a", "Plan, camera + radar", C.rad, "m/s²", 2); add("aEgo", "Car, measured", C.car, "m/s²", 2);
+  if (!Number.isNaN(data.cmd[i])) add("cmd", "openpilot command", C.ink, "m/s²", 2);
+  if (data.src[i] === data.src[i]) { rows.push("-"); rows.push({ n: "Speed plan set by", c: C.src[data.src[i]], v: META.sources[data.src[i]] }); }
+  if (data.lat_des[i] === data.lat_des[i]) { rows.push("-"); add("lat_des", "Steering asked", C.ink, "m/s²", 2); add("lat_act", "Steering delivered", C.car, "m/s²", 2); }
+  const on = STRIPS.filter(([k]) => k === "sat" ? data.sat[i] === 1 : fl & FLAG[k]).map(([, n]) => n);
+  if (on.length) { rows.push("-"); on.forEach(n => rows.push({ n, v: "on" })); }
+  showTip(x, y, `#${S.drive.id}  ${clock(i)}  (segment ${Math.floor(i * DT / 60)})`, rows);
+}
+
+function prep(cv) {
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+function niceStep(range, target) { const raw = range / target, p = Math.pow(10, Math.floor(Math.log10(raw))); const m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+
+function draw() {
+  if (!data || !S.drive) return;
+  const i0 = Math.max(0, Math.floor(S.x0)), i1 = Math.min(S.drive.n, Math.ceil(S.x1));
+  const AX = 36; // right-hand value axis
+  const xOf = (i, w) => (i - S.x0) / (S.x1 - S.x0) * (w - AX);
+  const marks = (g, w, h) => {
+    const sel = S.event != null && E[S.event].d === S.drive.idx ? E[S.event] : null;
+    if (sel) { const a = xOf(sel.i, w), b = xOf(sel.i + Math.max(1, sel.dur / DT), w); g.fillStyle = "#4fd1e81c"; g.fillRect(a, 0, Math.max(2, b - a), h); }
+    if (S.cur != null) { g.fillStyle = C.ink2; g.fillRect(Math.round(xOf(S.cur, w)), 0, 1, h); }
+  };
+  TRACKS.forEach(t => {
+    const [g, w, h] = prep(canv[t.id]), pw = w - AX;
+    let lo = Infinity, hi = -Infinity;
+    t.series.forEach(s => { const a = data[s.ch]; for (let i = i0; i < i1; i++) { const v = a[i]; if (v === v) { if (v < lo) lo = v; if (v > hi) hi = v; } } });
+    if (lo === Infinity) { lo = 0; hi = 1; }
+    if (t.cap) hi = Math.min(hi, t.cap);
+    if (t.min0) lo = 0;
+    if (t.pad) { lo = Math.min(lo, t.pad[0]); hi = Math.max(hi, t.pad[1]); }
+    if (t.zero) { lo = Math.min(lo, -0.5); hi = Math.max(hi, 0.5); }
+    if (hi - lo < 1) hi = lo + 1;
+    const m = (hi - lo) * 0.08; hi += m; if (!t.min0) lo -= m;
+    const yOf = v => 4 + (h - 8) * (1 - (v - lo) / (hi - lo));
+    const step = niceStep(hi - lo, h / 26);
+    g.font = "9.5px ui-monospace, Menlo, monospace"; g.textBaseline = "middle";
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+      const y = Math.round(yOf(v)) + 0.5;
+      g.fillStyle = Math.abs(v) < 1e-9 && t.zero ? C.line2 : C.line; g.fillRect(0, y, pw, 1);
+      g.fillStyle = C.ink3; g.fillText(String(Math.round(v * 100) / 100), pw + 5, y);
+    }
+    marks(g, w, h);
+    t.series.forEach(s => {
+      const a = data[s.ch], per = (S.x1 - S.x0) / pw;
+      g.strokeStyle = s.color; g.lineWidth = s.w || 1.6; g.lineJoin = "round"; g.beginPath();
+      let pen = false;
+      if (per <= 1.5) {
+        for (let i = i0; i < i1; i++) { const v = a[i]; if (v !== v) { pen = false; continue; } const x = xOf(i, w), y = yOf(Math.min(v, hi)); pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; }
+      } else {
+        for (let px = 0; px < pw; px++) {
+          const a0 = Math.max(i0, Math.floor(S.x0 + px * per)), a1 = Math.min(i1, Math.floor(S.x0 + (px + 1) * per) + 1);
+          let mn = Infinity, mx = -Infinity;
+          for (let i = a0; i < a1; i++) { const v = a[i]; if (v === v) { if (v < mn) mn = v; if (v > mx) mx = v; } }
+          if (mn === Infinity) { pen = false; continue; }
+          const y0 = yOf(Math.min(mx, hi)), y1 = yOf(Math.min(mn, hi));
+          pen ? g.lineTo(px + 0.5, y0) : g.moveTo(px + 0.5, y0); g.lineTo(px + 0.5, y1); pen = true;
+        }
+      }
+      g.stroke();
+    });
+    g.fillStyle = C.surface; g.fillRect(pw, 0, 1, h);
+  });
+  // on/off strips and the time axis
+  {
+    const [g, w, h] = prep(canv.strips), pw = w - AX, per = (S.x1 - S.x0) / pw;
+    STRIPS.forEach(([k, , color], r) => {
+      const y = 4 + r * 13; g.fillStyle = "#111822"; g.fillRect(0, y, pw, 9);
+      if (k === "src") {   // one colour per source, drawn in runs
+        let run = 0, cur = -1;
+        for (let px = 0; px <= pw; px++) {
+          let v = -1;
+          if (px < pw) { const x = data.src[Math.min(i1 - 1, Math.max(i0, Math.floor(S.x0 + px * per)))]; if (x === x) v = x; }
+          if (v !== cur) { if (cur >= 0) { g.fillStyle = C.src[cur]; g.fillRect(run, y, px - run, 9); } run = px; cur = v; }
+        }
+        return;
+      }
+      g.fillStyle = color;
+      let run = -1;
+      for (let px = 0; px <= pw; px++) {
+        let on = false;
+        if (px < pw) { const a0 = Math.max(i0, Math.floor(S.x0 + px * per)), a1 = Math.min(i1, Math.max(a0 + 1, Math.floor(S.x0 + (px + 1) * per))); for (let i = a0; i < a1; i++) if (k === "sat" ? data.sat[i] === 1 : data.flags[i] & FLAG[k]) { on = true; break; } }
+        if (on && run < 0) run = px;
+        if (!on && run >= 0) { g.fillRect(run, y, px - run, 9); run = -1; }
+      }
+    });
+    marks(g, w, h - 16);
+    const secs = (S.x1 - S.x0) * DT, step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => secs / s <= pw / 70) || 900;
+    g.font = "9.5px ui-monospace, Menlo, monospace"; g.textBaseline = "alphabetic"; g.fillStyle = C.ink3;
+    for (let s = Math.ceil(S.x0 * DT / step) * step; s <= S.x1 * DT; s += step) {
+      const x = xOf(s / DT, w); if (x > pw - 12) break;
+      g.fillRect(Math.round(x), h - 15, 1, 4); g.fillText(clock(s / DT), Math.max(0, x - 10), h - 2);
+    }
+  }
+  drawScene();
+  // event chips
+  const lw = laneEl.clientWidth - AX;
+  laneEl.replaceChildren(...S.drive.events.filter(e => e.i >= S.x0 && e.i <= S.x1).map(e => {
+    const b = el("button", "chip" + (KINDS[e.k].src === "live" ? " live" : "") + (S.event === e.n ? " on" : ""), KINDS[e.k].code);
+    b.style.left = (e.i - S.x0) / (S.x1 - S.x0) * lw + "px";
+    b.title = `${KINDS[e.k].name} at ${clock(e.i)}`;
+    b.onclick = () => selectEvent(e);
+    return b;
+  }));
+}
+
+const objCache = new Map();
+let objs = null;   // the radar's object list for the open drive: { frames, starts, rows }
+async function loadObjects(d) {
+  if (!d.obj) return null;
+  if (objCache.has(d.idx)) return objCache.get(d.idx);
+  let out = null;
+  try {
+    const r = await fetch(`objects/${d.route}.bin`);
+    if (r.ok) {
+      const rows = new Int16Array(await r.arrayBuffer()), n = rows.length / 6, frames = [], starts = [];
+      let fr = 0;
+      for (let k = 0; k < n; k++) { fr += rows[k * 6]; if (!frames.length || frames[frames.length - 1] !== fr) { frames.push(fr); starts.push(k); } }
+      starts.push(n); out = { frames, starts, rows };
+    }
+  } catch (err) { out = null; }
+  objCache.set(d.idx, out);
+  return out;
+}
+// rows of the radar cycle at or just before frame i (within 0.2 s)
+function objectsAt(i) {
+  if (!objs) return [];
+  const F = objs.frames; let lo = 0, hi = F.length - 1, at = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (F[mid] <= i) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+  if (at < 0 || i - F[at] > 4) return [];
+  const out = [];
+  for (let k = objs.starts[at]; k < objs.starts[at + 1]; k++) { const r = objs.rows, b = k * 6; out.push({ d: r[b + 1] / 100, y: r[b + 2] / 100, cls: r[b + 4] & 7, still: r[b + 4] & 8, lane: r[b + 4] & 16 }); }
+  return out;
+}
+async function selectDrive(d, keepEvent) {
+  S.drive = d; if (!keepEvent) S.event = null;
+  S.x0 = 0; S.x1 = d.n; S.cur = keepEvent ? S.cur : Math.round(d.n / 2); vid.pause();
+  document.getElementById("inspTitle").textContent = "DRIVE #" + d.id;
+  const facts = document.getElementById("inspFacts");
+  facts.replaceChildren(el("span", "tag", GROUPS[d.group].name.toUpperCase()), ` ${d.wall != null ? when(d, true) + " · " : ""}${f(mins(d.n), 1)} min, ${f(mins(d.moving), 1)} moving · top ${d.vmax} km/h · ${d.build ? "build " + buildName(d.build) + " · " : ""}engaged ${d.moving ? f(100 * d.en / d.moving, 0) : 0}% · lead confirmed by radar ${d.vis_lead ? f(100 * d.backed / d.vis_lead, 0) : "–"}%`);
+  document.querySelectorAll(".drv").forEach(b => { const on = +b.dataset.idx === d.idx; b.setAttribute("aria-current", on); if (on) b.scrollIntoView({ block: "nearest" }); });
+  document.querySelectorAll("#matrix .cells").forEach(c => [...c.children].forEach((b, i) => b.classList.toggle("sel", i === d.idx)));
+  data = null; objs = null;
+  const got = await loadDrive(d);
+  if (S.drive !== d) return;
+  data = got; draw(); renderEvents();
+  loadObjects(d).then(o => { if (S.drive === d) { objs = o; draw(); } });
+}
+async function selectEvent(e, quiet) {
+  S.event = e.n; S.cur = e.i; vid.pause();
+  if (S.drive !== D[e.d]) await selectDrive(D[e.d], true);
+  const pad = 15 / DT;
+  setView(e.i - pad, e.i + (e.dur || 0) / DT + pad);
+  renderEvents();
+  if (!quiet) document.getElementById("inspector").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+/* ---------- camera overlay and bird's-eye view ---------- */
+const vid = document.getElementById("vid"), ov = document.getElementById("ov"), bev = document.getElementById("bev"), noVid = document.getElementById("noVid");
+let clip = null, selfSeek = false;
+// the frame for a time in the open clip, kept inside the clip so its last frame never counts as "no video"
+const clipFrame = t => Math.max(Math.ceil(clip.i0), Math.min(Math.floor(clip.i0 + clip.len / DT - 1), S.drive.n - 1, Math.round(clip.i0 + t / DT)));
+const clipAt = i => S.drive.clips.find(c => i >= c.i0 && i <= c.i0 + c.len / DT - 1) || null;
+function syncVideo() {
+  const c = S.cur == null ? null : clipAt(S.cur);
+  if (c !== clip) { clip = c; vid.pause(); if (c) vid.src = c.file; else { vid.removeAttribute("src"); vid.load(); } }
+  noVid.style.display = c ? "none" : "flex";
+  if (c && vid.paused) { const t = (S.cur - c.i0) * DT; if (Math.abs(vid.currentTime - t) > 0.03) { selfSeek = true; vid.currentTime = t; } }
+}
+function onVideoFrame(now, md) {
+  if (clip && !vid.paused && data) {
+    S.cur = clipFrame(md.mediaTime);
+    if (S.cur > S.x1 || S.cur < S.x0) { const w = S.x1 - S.x0; S.x0 = Math.max(0, S.cur - w * 0.1); S.x1 = S.x0 + w; }
+    draw();
+  }
+  vid.requestVideoFrameCallback(onVideoFrame);
+}
+vid.requestVideoFrameCallback(onVideoFrame);
+vid.addEventListener("loadedmetadata", () => { document.getElementById("vidbox").style.aspectRatio = vid.videoWidth + " / " + vid.videoHeight; draw(); });
+// scrubbing with the player's own bar moves the charts too
+vid.addEventListener("seeking", () => { if (clip && data && vid.paused && !selfSeek) { S.cur = clipFrame(vid.currentTime); draw(); } selfSeek = false; });
+
+// what each source says about the lead at frame i: [distance m, left offset m, closing m/s]
+function leadsAt(i) {
+  const fl = data.flags[i], o = {};
+  if (fl & FLAG.vis_present) o.cam = [data.vis_d[i], data.vis_y[i], data.vis_vrel[i]];
+  if (fl & FLAG.rad_backed) o.rad = [data.rad_d[i], Number.isNaN(data.raw_y[i]) ? data.vis_y[i] : data.raw_y[i], data.rad_vrel[i]];
+  if ((fl & FLAG.rad_has) && !(fl & FLAG.rad_backed)) o.raw = [data.raw_d[i], data.raw_y[i], NaN];
+  return o;
+}
+function projector(d, w, h) {
+  const [r, p, y] = d.rpy || [0, 0, 0], H = d.height || 1.22, K = META.camera;
+  const cr = Math.cos(r), sr = Math.sin(r), cp = Math.cos(p), sp = Math.sin(p), cy = Math.cos(y), sy = Math.sin(y);
+  // device_from_calib = Rz(yaw) Ry(pitch) Rx(roll); road frame is x forward, y right, z down
+  const R = [[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr], [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr], [-sp, cp * sr, cp * cr]];
+  return (fwd, left, up) => {
+    const v = [fwd, -left, H - up], dv = R.map(row => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+    if (dv[0] < 0.5) return null;
+    return [(K.w / 2 + K.f * dv[1] / dv[0]) * w / K.w, (K.h / 2 + K.f * dv[2] / dv[0]) * h / K.h];
+  };
+}
+// top-down white compact SUV (the RAV4), nose up: cx = centre, y = front bumper
+function drawCar(g, cx, y, w, h) {
+  const x = cx - w / 2, rr = (a, b, c, d, r) => { g.beginPath(); g.roundRect(a, b, c, d, r); };
+  g.save();
+  g.fillStyle = "#0b0f14";                                   // tyres peeking out of the arches
+  [[-1.5, 0.15], [w - 1.5, 0.15], [-1.5, 0.7], [w - 1.5, 0.7]].forEach(([dx, f]) => g.fillRect(x + dx, y + h * f, 3, h * 0.15));
+  g.fillStyle = "#f4f6f8"; rr(x, y, w, h, [w * 0.42, w * 0.42, w * 0.2, w * 0.2]); g.fill();   // body
+  g.fillStyle = "#f4f6f8";                                   // mirrors
+  g.beginPath(); g.ellipse(x - 1.5, y + h * 0.3, 2.6, 1.6, -0.5, 0, 7); g.ellipse(x + w + 1.5, y + h * 0.3, 2.6, 1.6, 0.5, 0, 7); g.fill();
+  g.strokeStyle = "#c3cad2"; g.lineWidth = 1;                // bonnet creases
+  g.beginPath(); g.moveTo(x + w * 0.3, y + h * 0.05); g.lineTo(x + w * 0.24, y + h * 0.25); g.moveTo(x + w * 0.7, y + h * 0.05); g.lineTo(x + w * 0.76, y + h * 0.25); g.stroke();
+  g.fillStyle = "#18222d";                                   // glass: windscreen, side windows, rear window
+  g.beginPath(); g.moveTo(x + w * 0.12, y + h * 0.33); g.quadraticCurveTo(cx, y + h * 0.24, x + w * 0.88, y + h * 0.33); g.lineTo(x + w * 0.8, y + h * 0.43); g.lineTo(x + w * 0.2, y + h * 0.43); g.closePath(); g.fill();
+  g.fillRect(x + w * 0.07, y + h * 0.4, w * 0.07, h * 0.4); g.fillRect(x + w * 0.86, y + h * 0.4, w * 0.07, h * 0.4);
+  g.beginPath(); g.moveTo(x + w * 0.2, y + h * 0.86); g.lineTo(x + w * 0.8, y + h * 0.86); g.lineTo(x + w * 0.86, y + h * 0.93); g.quadraticCurveTo(cx, y + h * 0.97, x + w * 0.14, y + h * 0.93); g.closePath(); g.fill();
+  g.fillStyle = "#e2e7ec"; rr(x + w * 0.2, y + h * 0.45, w * 0.6, h * 0.39, 2); g.fill();    // roof
+  g.fillStyle = "#8b98a8"; g.fillRect(x + w * 0.2, y + h * 0.47, 1.2, h * 0.35); g.fillRect(x + w * 0.8 - 1.2, y + h * 0.47, 1.2, h * 0.35);   // roof rails
+  g.fillStyle = "#cfe6ff"; g.fillRect(x + w * 0.1, y + 1.5, w * 0.2, 2); g.fillRect(x + w * 0.7, y + 1.5, w * 0.2, 2);     // headlights
+  g.fillStyle = "#dc3c3d"; g.fillRect(x + w * 0.06, y + h - 3, w * 0.24, 2); g.fillRect(x + w * 0.7, y + h - 3, w * 0.24, 2);  // tail lights
+  g.restore();
+}
+function drawScene() {
+  if (!data || !S.drive) return;
+  syncVideo();
+  const i = S.cur ?? 0, L = leadsAt(i);
+  const STY = { cam: [C.cam, "camera"], rad: [C.rad, "radar"], raw: [C.ink2, "radar target, not used"] };
+  // boxes on the dashcam frame
+  {
+    const [g, w, h] = prep(ov);
+    if (clip) {
+      const P = projector(S.drive, w, h);
+      g.font = "600 11px ui-monospace, Menlo, monospace"; g.textBaseline = "bottom";
+      let row = 0;
+      for (const k of ["raw", "cam", "rad"]) {
+        if (!L[k] || !(L[k][0] > 0.5)) continue;
+        const [d, y, vr] = L[k], a = P(d, y + 0.9, 1.5), b = P(d, y - 0.9, 0);
+        if (!a || !b) continue;
+        g.strokeStyle = STY[k][0]; g.lineWidth = k === "rad" ? 2.5 : 1.5; g.setLineDash(k === "cam" ? [5, 3] : []);
+        g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.setLineDash([]);
+        const txt = `${STY[k][1]} ${f(d)} m` + (Number.isNaN(vr) ? "" : `  ${vr > 0 ? "+" : ""}${f(vr)} m/s`);
+        const tw = g.measureText(txt).width + 8, ty = k === "cam" ? b[1] + 17 : a[1] - 3 - (k === "raw" ? 16 : 0);
+        const tx = Math.max(2, Math.min(w - tw - 2, (a[0] + b[0]) / 2 - tw / 2));
+        g.fillStyle = "#000c"; g.fillRect(tx, ty - 14, tw, 15);
+        g.fillStyle = STY[k][0]; g.fillRect(tx, ty - 14, 2, 15);
+        g.fillStyle = C.ink; g.fillText(txt, tx + 5, ty); row++;
+      }
+      g.textBaseline = "top"; const head = `#${S.drive.id}  ${clock(i)}  ${f(data.kph[i], 0)} km/h`;
+      g.fillStyle = "#000c"; g.fillRect(6, 6, g.measureText(head).width + 10, 17); g.fillStyle = C.ink; g.fillText(head, 11, 9);
+    }
+  }
+  // bird's-eye view: 3 s of history for each source
+  {
+    const [g, w, h] = prep(bev), T = 60;
+    let far = 30;
+    for (let k = Math.max(0, i - T); k <= i; k++) { const o = leadsAt(k); for (const s in o) if (o[s][0] > far) far = o[s][0]; }
+    const R = far <= 30 ? 40 : far <= 70 ? 80 : 160, half = 9, top = 22, bot = h - 62;
+    const X = left => w / 2 - left / half * (w / 2 - 6), Y = d => bot - d / R * (bot - top);
+    g.font = "9.5px ui-monospace, Menlo, monospace"; g.textBaseline = "middle";
+    for (let d = 0; d <= R; d += R / 4) { g.fillStyle = C.line2; g.fillRect(0, Math.round(Y(d)), w, 1); g.fillStyle = C.ink3; g.fillText(d + " m", 4, Y(d) + 8); }
+    g.fillStyle = C.line2; [-1.85, 1.85].forEach(l => g.fillRect(Math.round(X(l)), top, 1, bot - top));
+    g.fillStyle = C.ink3; g.textBaseline = "top"; g.textAlign = "right"; g.fillText("BIRD'S-EYE VIEW", w - 5, 5); g.textAlign = "left";
+    drawCar(g, X(0), bot + 5, 24, 52);
+    [["bs_left", -1], ["bs_right", 1]].forEach(([k, sgn]) => {
+      if (!(data.flags[i] & FLAG[k])) return;
+      const zx = X(0) + sgn * 15 + (sgn < 0 ? -20 : 0);
+      g.fillStyle = "#fbb31540"; g.strokeStyle = "#fbb315"; g.lineWidth = 1.5;
+      g.beginPath(); g.roundRect(zx, bot + 24, 20, 34, 3); g.fill(); g.stroke();
+      g.fillStyle = "#fbb315"; g.font = "600 9.5px ui-monospace, Menlo, monospace"; g.textBaseline = "middle"; g.textAlign = sgn < 0 ? "right" : "left";
+      g.fillText("▲ CAR", zx + (sgn < 0 ? -5 : 25), bot + 41); g.textAlign = "left"; g.font = "9.5px ui-monospace, Menlo, monospace";
+    });
+    // everything in the radar's object list: vehicles as boxes, pedestrians as dots; hollow when standing
+    const seen = objectsAt(i);
+    for (const o of seen) {
+      if (o.d > R || o.d < 0 || Math.abs(o.y) > half) continue;
+      const x = X(o.y), y = Y(o.d), big = o.cls === 3, ped = o.cls === 4;
+      g.lineWidth = 1.2; g.strokeStyle = g.fillStyle = o.lane ? C.ink : C.ink2; g.globalAlpha = o.lane ? 0.95 : 0.6;
+      g.beginPath();
+      if (ped) g.arc(x, y, 2.5, 0, 7); else if (o.cls === 2 || big) g.roundRect(x - (big ? 4 : 3), y - (big ? 7 : 4.5), big ? 8 : 6, big ? 14 : 9, 1.5); else g.rect(x - 2, y - 2, 4, 4);
+      o.still ? g.stroke() : g.fill();
+      g.globalAlpha = 1;
+    }
+    if (objs) { g.fillStyle = C.ink3; g.textBaseline = "bottom"; g.fillText(`${seen.length} radar object${seen.length === 1 ? "" : "s"}`, 5, h - 16); g.fillText("hollow = standing", 5, h - 4); }
+    for (const k of ["raw", "cam", "rad"]) {
+      g.strokeStyle = STY[k][0]; g.lineWidth = 1.5; g.globalAlpha = 0.55; g.beginPath();
+      let pen = false;
+      for (let j = Math.max(0, i - T); j <= i; j++) { const o = leadsAt(j)[k]; if (!o || !(o[0] > 0)) { pen = false; continue; } const x = X(o[1] || 0), y = Y(o[0]); pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; }
+      g.stroke(); g.globalAlpha = 1;
+      const o = L[k]; if (!o || !(o[0] > 0)) continue;
+      const x = X(o[1] || 0), y = Y(Math.min(o[0], R));
+      g.fillStyle = STY[k][0]; g.strokeStyle = C.surface; g.lineWidth = 2;
+      g.beginPath();
+      if (k === "cam") { g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.closePath(); }
+      else g.arc(x, y, k === "rad" ? 5.5 : 4, 0, 7);
+      if (k === "raw") { g.strokeStyle = STY[k][0]; g.lineWidth = 1.5; g.stroke(); } else { g.fill(); g.stroke(); }
+      g.fillStyle = C.ink; g.textBaseline = "middle"; g.textAlign = x > w / 2 + 20 ? "right" : "left";
+      g.fillText(`${k === "raw" ? "radar (unused)" : STY[k][1]} ${f(o[0])}`, x + (g.textAlign === "left" ? 10 : -10), y + (k === "cam" ? 9 : k === "rad" ? -9 : 0));
+      g.textAlign = "left";
+    }
+    if (!L.cam && !L.rad && !L.raw) { g.fillStyle = C.ink3; g.textAlign = "center"; g.fillText("no lead from either source", w / 2, (top + bot) / 2); g.textAlign = "left"; }
+  }
+}
+
+/* ---------- events ---------- */
+function renderEvents() {
+  const list = E.filter(e => inScope(D[e.d]) && (S.scope === "all" || (S.drive && e.d === S.drive.idx)) && (!S.kinds.size || S.kinds.has(e.k)) && (!S.videoOnly || e.video));
+  const rank = e => (e.video ? 0 : 1) * 1e7 + (e.note ? 0 : 1) * 1e6 + (KINDS[e.k].src === "replay" ? 0 : 1) * 1e5 - e.d * 100;
+  list.sort((a, b) => S.scope === "all" ? rank(a) - rank(b) || a.i - b.i : a.i - b.i);
+  document.getElementById("evtCount").textContent = `${list.length} shown`;
+  const host = document.getElementById("events");
+  host.replaceChildren(...list.slice(0, 400).map(e => {
+    const K = KINDS[e.k], b = el("button", "evt" + (S.event === e.n ? " on" : ""));
+    const top = el("div", "top");
+    top.append(el("span", "code" + (K.src === "live" ? " live" : ""), K.code), el("span", "what", e.k === "disengage" ? "Disengaged: " + e.why + (AFTER[e.after] ? " · " + AFTER[e.after] : "") : e.k === "brake_override" && TAKE[e.take] ? "Driver braked: " + TAKE[e.take] : e.k === "alert" || e.k === "lane_change" || e.k === "lane_change_blocked" ? e.why : (e.k === "steer_limit" || e.k === "op_stop" || e.k === "new_lead" || e.k === "still_object") && e.why ? K.name + ": " + e.why : K.name), ...(e.video ? [el("span", "vidtag", "▶ VIDEO")] : []), el("span", "where", `#${D[e.d].id} ${clock(e.i)}`));
+    const bits = [`${e.kph} km/h`];
+    if (e.vd != null) bits.push(`camera lead ${f(e.vd)} m`);
+    if (e.rd != null) bits.push(`radar lead ${f(e.rd)} m`);
+    if (e.va != null && e.ra != null) bits.push(`plan ${f(e.va, 2)} → ${f(e.ra, 2)} m/s²`);
+    if (e.ttc != null) bits.push(`${f(e.ttc)} s to contact`);
+    if (e.cmd != null && K.src === "live") bits.push(`command ${f(e.cmd, 2)} m/s²`);
+    if (e.dur) bits.push(`${f(e.dur, 2)} s`);
+    b.append(top, el("div", "nums", bits.join(" · ")));
+    if (e.note) b.append(el("div", "note", e.note));
+    b.onclick = () => selectEvent(e);
+    return b;
+  }));
+  if (!list.length) host.append(el("div", "empty", "No events match."));
+}
+function renderKindChips() {
+  const host = document.getElementById("kindChips");
+  const nv = E.filter(e => e.video && inScope(D[e.d])).length, vb = el("button", "", `▶ WITH VIDEO ${nv}`);
+  vb.setAttribute("aria-pressed", S.videoOnly);
+  vb.onclick = () => { S.videoOnly = !S.videoOnly; vb.setAttribute("aria-pressed", S.videoOnly); renderEvents(); };
+  host.replaceChildren(vb, ...Object.entries(KINDS).filter(([k]) => E.some(e => e.k === k)).map(([k, K]) => {
+    const b = el("button", "", `${K.code} ${E.filter(e => e.k === k && inScope(D[e.d])).length}`);
+    b.title = K.name; b.setAttribute("aria-pressed", S.kinds.has(k));
+    b.onclick = () => { S.kinds.has(k) ? S.kinds.delete(k) : S.kinds.add(k); b.setAttribute("aria-pressed", S.kinds.has(k)); renderEvents(); };
+    return b;
+  }));
+}
+
+/* ---------- wiring ---------- */
+function renderAll() { renderKpis(); renderDrives(); renderMatrix(); renderDays(); renderBands(); renderDriving(); renderModes(); renderNewLead(); renderObjects(); renderSplit(); renderBuilds(); renderHists(); renderKindChips(); renderEvents(); }
+document.getElementById("pageNav").replaceChildren(...PAGES.map(([p, label]) => { const b = el("button", "", label); b.onclick = () => showPage(p); return b; }));
+segmented(document.getElementById("rangeFilter"), [["all", "ALL TIME"], ["30", "30 DAYS"], ["7", "7 DAYS"]], () => S.range, v => { S.range = v; renderAll(); });
+segmented(document.getElementById("groupFilter"), [["all", "ALL"], ["stock", "TOYOTA CRUISE"], ["alpha_cam", "ALPHA · CAMERA"], ["alpha_radar", "ALPHA · RADAR"]], () => S.group, v => { S.group = v; renderAll(); });
+segmented(document.getElementById("sortBy"), [["time", "NEWEST"], ["length", "LONGEST"], ["events", "MOST EVENTS"]], () => S.sort, v => { S.sort = v; renderDrives(); });
+segmented(document.getElementById("evtScope"), [["all", "ALL DRIVES"], ["drive", "THIS DRIVE"]], () => S.scope, v => { S.scope = v; renderEvents(); });
+segmented(document.getElementById("zoomBtns"), [["all", "WHOLE DRIVE"], ["5", "5 MIN"], ["1", "1 MIN"], ["30s", "30 S"]], () => "", v => {
+  if (!S.drive) return; if (v === "all") return setView(0, S.drive.n);
+  const w = ({ "5": 300, "1": 60, "30s": 30 })[v] / DT, c = S.cur ?? (S.x0 + S.x1) / 2; setView(c - w / 2, c + w / 2);
+});
+addEventListener("keydown", ev => {
+  if (ev.key === " " && clip && ev.target !== vid) { ev.preventDefault(); vid.paused ? vid.play() : vid.pause(); return; }
+  if (!S.drive || !["ArrowLeft", "ArrowRight"].includes(ev.key) || !S.drive.events.length) return;
+  const evs = S.drive.events, at = evs.findIndex(e => e.n === S.event);
+  const next = ev.key === "ArrowRight" ? evs[Math.min(evs.length - 1, at + 1)] : evs[Math.max(0, at - 1)];
+  ev.preventDefault(); selectEvent(next);
+});
+buildTracks(); renderAll(); showPage(location.hash.slice(1) && PAGES.some(p => p[0] === location.hash.slice(1)) ? location.hash.slice(1) : "overview");
+const first = E.find(e => e.note && e.k === "more_braking") || E[0];
+first ? selectEvent(first, true) : selectDrive(D[D.length - 1]);
+</script>
+</body>
+</html>
